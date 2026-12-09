@@ -65,3 +65,15 @@ it('lets invited people sign up while registration is closed', function () {
 it('reports open registration before the first user exists', function () {
     $this->getJson('/api/v1/auth/config')->assertJsonPath('data.registration_open', true);
 });
+
+it('shows the demo login in the auth config only when it is enabled', function () {
+    config(['ledgerfly.demo.email' => 'demo@example.com', 'ledgerfly.demo.password' => 'secret-demo']);
+
+    $this->getJson('/api/v1/auth/config')->assertJsonPath('data.demo', null);
+
+    config(['ledgerfly.demo.show_credentials' => true]);
+
+    $this->getJson('/api/v1/auth/config')
+        ->assertJsonPath('data.demo.email', 'demo@example.com')
+        ->assertJsonPath('data.demo.password', 'secret-demo');
+});

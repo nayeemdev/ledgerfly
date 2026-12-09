@@ -15,6 +15,21 @@ class AuthConfigController extends Controller
     {
         return response()->json(['data' => [
             'registration_open' => CreateNewUser::isOpenFor(null),
+            'demo' => $this->demoCredentials(),
         ]]);
+    }
+
+    /**
+     * @return array{email: string, password: string}|null
+     */
+    private function demoCredentials(): ?array
+    {
+        $password = config('ledgerfly.demo.password');
+
+        if (! config('ledgerfly.demo.show_credentials') || ! is_string($password) || $password === '') {
+            return null;
+        }
+
+        return ['email' => config()->string('ledgerfly.demo.email'), 'password' => $password];
     }
 }

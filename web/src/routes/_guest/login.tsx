@@ -84,6 +84,23 @@ function Login() {
           </FieldGroup>
         </CardContent>
         <CardFooter className="mt-6 flex-col gap-3">
+          {config?.demo && (
+            <div className="bg-muted w-full rounded-md p-3 text-sm">
+              <p className="font-medium">{t('Try the demo')}</p>
+              <p className="text-muted-foreground mt-1">
+                {config.demo.email} / {config.demo.password}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                onClick={() => form.reset({ email: config.demo?.email ?? '', password: config.demo?.password ?? '', remember: true })}
+              >
+                {t('Fill in the demo login')}
+              </Button>
+            </div>
+          )}
           <Button type="submit" className="w-full" disabled={login.isPending}>
             {t('Sign in')}
           </Button>

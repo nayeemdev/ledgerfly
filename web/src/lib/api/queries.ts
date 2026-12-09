@@ -71,7 +71,7 @@ export const userQuery = queryOptions({
 
 export const authConfigQuery = queryOptions({
   queryKey: ['auth-config'],
-  queryFn: () => api.get<Resource<{ registration_open: boolean }>>('/auth/config').then((r) => r.data),
+  queryFn: () => api.get<Resource<{ registration_open: boolean; demo: { email: string; password: string } | null }>>('/auth/config').then((r) => r.data),
 })
 
 export const currenciesQuery = queryOptions({

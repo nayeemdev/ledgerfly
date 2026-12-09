@@ -176,6 +176,7 @@ return [
         // Demo amounts are written in dollar terms; this multiplies them to fit the demo currency.
         'scale' => env('DEMO_SCALE', '100'),
         'password' => env('DEMO_PASSWORD'),
+        'show_credentials' => (bool) env('DEMO_SHOW_CREDENTIALS', false),
     ],
 
     'dashboard_widgets' => ['trend', 'recent', 'accounts', 'investments', 'bills', 'top_spending'],
