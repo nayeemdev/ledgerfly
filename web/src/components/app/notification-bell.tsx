@@ -49,7 +49,7 @@ export function NotificationBell() {
         <Button variant="ghost" size="icon" className="relative" aria-label={t('Notifications ({{count}} unread)', { count: unread })}>
           <BellIcon />
           {unread > 0 && (
-            <span className="bg-destructive text-destructive-foreground absolute top-1 right-1 grid min-w-4 place-items-center rounded-full px-1 text-[10px] leading-4 font-medium">
+            <span className="bg-destructive text-destructive-foreground ring-background pointer-events-none absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] leading-none font-semibold tabular-nums ring-2">
               {unread > 9 ? '9+' : unread}
             </span>
           )}

@@ -85,7 +85,7 @@ function Investments() {
       )}
       {summary && data.data.length > 0 && (
         <>
-          <div className="stat-grid mb-6">
+          <div className="stat-grid mb-6 [&>:nth-child(5)]:col-span-full min-[1900px]:[&>:nth-child(5)]:col-span-1">
             <StatCard
               label={t('Current value')}
               icon={WalletIcon}

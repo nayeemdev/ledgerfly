@@ -29,7 +29,7 @@ export function CategoryDonut({ slices, currency, selected, onSelect }: Category
           data={slices}
           dataKey="value"
           nameKey="key"
-          innerRadius="64%"
+          innerRadius="68%"
           outerRadius="100%"
           paddingAngle={2}
           cornerRadius={4}
@@ -49,7 +49,7 @@ export function CategoryDonut({ slices, currency, selected, onSelect }: Category
                   <tspan x={viewBox.cx} dy="-0.9em" className="fill-muted-foreground text-xs">
                     {active ? active.name : t('Total')}
                   </tspan>
-                  <tspan x={viewBox.cx} dy="1.5em" className="fill-foreground text-lg font-bold">
+                  <tspan x={viewBox.cx} dy="1.5em" className="fill-foreground text-[13px] font-bold tabular-nums">
                     {formatMoney(active ? active.value : total, currency, locale)}
                   </tspan>
                   {active && (

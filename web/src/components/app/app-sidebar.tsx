@@ -281,11 +281,11 @@ function UserMenu() {
         <DropdownMenuTrigger asChild>
           <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
             <Avatar className="size-8 rounded-lg">
-              <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
+              <AvatarFallback className="bg-sidebar-accent text-sidebar-accent-foreground rounded-lg">{initials}</AvatarFallback>
             </Avatar>
             <div className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-medium">{user.name}</span>
-              <span className="text-muted-foreground truncate text-xs">{user.email}</span>
+              <span className="text-sidebar-foreground/70 truncate text-xs">{user.email}</span>
             </div>
             <ChevronsUpDownIcon className="ml-auto" />
           </SidebarMenuButton>
