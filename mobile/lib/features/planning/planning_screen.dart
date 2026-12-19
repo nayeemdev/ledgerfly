@@ -5,9 +5,13 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../api/models.dart';
 import '../../app/theme.dart';
 import '../../shared/category_style.dart';
+import '../../shared/form_fields.dart';
 import '../../shared/format.dart';
 import '../../shared/widgets.dart';
+import '../auth/session.dart';
+import '../ledger/ledger.dart';
 import '../ledger/ledger_data.dart';
+import 'planning_forms.dart';
 
 enum _Tab { budgets, bills }
 
@@ -25,8 +29,19 @@ class _PlanningScreenState extends ConsumerState<PlanningScreen> {
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
     final budgets = _tab == _Tab.budgets;
+    final canEdit = ref.watch(currentLedgerProvider).canEdit;
     return Scaffold(
-      appBar: AppBar(title: const Text('Budgets & bills')),
+      appBar: AppBar(
+        title: const Text('Budgets & bills'),
+        actions: [
+          if (canEdit)
+            IconButton(
+              tooltip: budgets ? 'New budget' : 'New bill',
+            icon: const Icon(LucideIcons.plus),
+            onPressed: () => budgets ? showBudgetSheet(context) : showBillSheet(context),
+          ),
+        ],
+      ),
       body: RefreshIndicator.adaptive(
         onRefresh: () => budgets ? ref.refresh(budgetsProvider.future) : ref.refresh(billsProvider.future),
         child: ListView(
@@ -64,6 +79,8 @@ class _Budgets extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final categories = ref.watch(categoriesProvider).value ?? const <NamedRef>[];
+    final ledger = ref.watch(currentLedgerProvider);
+    final available = ref.watch(availableBudgetsProvider).value?.where((item) => item.currency.id == ledger.currency.id).firstOrNull;
     return AsyncView(
       value: ref.watch(budgetsProvider),
       onRetry: () => ref.invalidate(budgetsProvider),
@@ -71,12 +88,13 @@ class _Budgets extends ConsumerWidget {
           ? const EmptyState(
               icon: LucideIcons.chartPie,
               title: 'No budgets yet',
-              message: 'Budgets cap how much you spend on something each month. Create them in the web app.',
+              message: 'Budgets cap how much you spend on something each month. Tap the + button to create one.',
             )
           : Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(
                 children: [
+                  Padding(padding: const EdgeInsets.only(top: 12), child: _AvailableCard(amount: available?.amount, currency: ledger.currency, canEdit: ledger.canEdit)),
                   for (final budget in budgets)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
@@ -89,14 +107,85 @@ class _Budgets extends ConsumerWidget {
   }
 }
 
-class _BudgetCard extends StatelessWidget {
+class _AvailableCard extends StatelessWidget {
+  const _AvailableCard({required this.amount, required this.currency, required this.canEdit});
+
+  final String? amount;
+  final Currency currency;
+  final bool canEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    return SurfaceCard(
+      padding: const EdgeInsets.all(16),
+      onTap: canEdit ? () => showMonthAmountSheet(context, target: AmountTarget.available, currency: currency, initial: amount ?? '') : null,
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Available to budget', style: TextStyle(color: palette.muted, fontSize: 13)),
+                const SizedBox(height: 2),
+                Text(
+                  amount == null ? 'Not set' : formatMoney(amount!, currency.code, decimals: currency.decimals),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+          if (canEdit) Icon(LucideIcons.pencil, size: 18, color: palette.subtle),
+        ],
+      ),
+    );
+  }
+}
+
+class _BudgetCard extends ConsumerWidget {
   const _BudgetCard(this.budget, {this.style});
 
   final Budget budget;
   final NamedRef? style;
 
+  Future<void> _actions(BuildContext context, WidgetRef ref) async {
+    final choice = await showActionSheet<String>(
+      context,
+      title: budget.name,
+      actions: const [
+        (icon: LucideIcons.target, label: "Set this month's limit", value: 'limit', destructive: false),
+        (icon: LucideIcons.pencil, label: 'Edit', value: 'edit', destructive: false),
+        (icon: LucideIcons.trash2, label: 'Delete', value: 'delete', destructive: true),
+      ],
+    );
+    if (!context.mounted || choice == null) return;
+    switch (choice) {
+      case 'limit':
+        final ledger = ref.read(currentLedgerProvider);
+        final current = budget.limits.where((limit) => limit.currency.id == ledger.currency.id).firstOrNull;
+        await showMonthAmountSheet(context, target: AmountTarget.limit, budget: budget, currency: ledger.currency, initial: current?.amount ?? '');
+      case 'edit':
+        await showBudgetSheet(context, budget: budget);
+      default:
+        final confirmed = await showConfirm(
+          context,
+          icon: LucideIcons.trash2,
+          title: 'Delete ${budget.name}?',
+          message: 'Transactions keep their history but lose this budget.',
+          confirm: 'Delete',
+        );
+        if (!confirmed || !context.mounted) return;
+        try {
+          await ref.read(apiProvider).delete(ledgerPath(ref.read(currentLedgerProvider), 'budgets/${budget.id}'));
+          refreshLedgerData(ref.invalidate);
+        } catch (error) {
+          if (context.mounted) showError(context, error);
+        }
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final palette = Palette.of(context);
     final text = Theme.of(context).textTheme;
     final limit = budget.limits.firstOrNull;
@@ -108,6 +197,7 @@ class _BudgetCard extends StatelessWidget {
 
     return SurfaceCard(
       padding: const EdgeInsets.all(16),
+      onTap: ref.watch(currentLedgerProvider).canEdit ? () => _actions(context, ref) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -164,20 +254,50 @@ class _Bills extends ConsumerWidget {
           ? const EmptyState(
               icon: LucideIcons.receipt,
               title: 'No bills yet',
-              message: 'Bills track regular payments like rent and remind you when they are due. Create them in the web app.',
+              message: 'Bills track regular payments like rent and remind you when they are due. Tap the + button to add one.',
             )
           : Column(children: [for (final bill in bills) _BillTile(bill)]),
     );
   }
 }
 
-class _BillTile extends StatelessWidget {
+class _BillTile extends ConsumerWidget {
   const _BillTile(this.bill);
 
   final Bill bill;
 
+  Future<void> _actions(BuildContext context, WidgetRef ref) async {
+    final choice = await showActionSheet<String>(
+      context,
+      title: bill.name,
+      actions: const [
+        (icon: LucideIcons.pencil, label: 'Edit', value: 'edit', destructive: false),
+        (icon: LucideIcons.trash2, label: 'Delete', value: 'delete', destructive: true),
+      ],
+    );
+    if (!context.mounted || choice == null) return;
+    if (choice == 'edit') {
+      await showBillSheet(context, bill: bill);
+      return;
+    }
+    final confirmed = await showConfirm(
+      context,
+      icon: LucideIcons.trash2,
+      title: 'Delete ${bill.name}?',
+      message: 'Past payments stay in your history.',
+      confirm: 'Delete',
+    );
+    if (!confirmed || !context.mounted) return;
+    try {
+      await ref.read(apiProvider).delete(ledgerPath(ref.read(currentLedgerProvider), 'bills/${bill.id}'));
+      refreshLedgerData(ref.invalidate);
+    } catch (error) {
+      if (context.mounted) showError(context, error);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final palette = Palette.of(context);
     final code = bill.currency.code;
     final decimals = bill.currency.decimals;
@@ -191,6 +311,7 @@ class _BillTile extends StatelessWidget {
         : (bill.nextExpected == null ? 'Not expected' : formatDay(bill.nextExpected!), palette.muted, palette.surface);
 
     return ListRow(
+      onTap: ref.watch(currentLedgerProvider).canEdit ? () => _actions(context, ref) : null,
       leading: CategoryIcon(glyph: bill.isPaid ? LucideIcons.circleCheck : LucideIcons.receipt, color: bill.isPaid ? 'emerald' : 'indigo'),
       title: bill.name,
       subtitle: '$range · ${sentenceCase(bill.repeatFreq)}',

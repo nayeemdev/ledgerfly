@@ -194,6 +194,8 @@ class GoalScreen extends ConsumerWidget {
         title: const Text('Goal details'),
         actions: [
           if (goal != null && canEdit)
+            IconButton(tooltip: 'Edit', icon: const Icon(LucideIcons.pencil, size: 20), onPressed: () => showGoalEditSheet(context, goal)),
+          if (goal != null && canEdit)
             IconButton(tooltip: 'Delete', icon: const Icon(LucideIcons.trash2, size: 20), onPressed: () => _delete(context, ref, goal)),
           const SizedBox(width: 4),
         ],
@@ -345,6 +347,10 @@ class _AmountSheetState extends State<_AmountSheet> {
   }
 }
 
+Future<void> showGoalEditSheet(BuildContext context, Goal goal) async {
+  await showAppSheet<bool>(context, title: 'Edit ${goal.name}', builder: (_) => _GoalForm(goal: goal));
+}
+
 Future<void> showGoalSheet(BuildContext context, WidgetRef ref) async {
   final created = await showAppSheet<bool>(context, title: 'New goal', builder: (_) => const _GoalForm());
   if (created == true && context.mounted) {
@@ -353,18 +359,22 @@ Future<void> showGoalSheet(BuildContext context, WidgetRef ref) async {
 }
 
 class _GoalForm extends ConsumerStatefulWidget {
-  const _GoalForm();
+  const _GoalForm({this.goal});
+
+  final Goal? goal;
 
   @override
   ConsumerState<_GoalForm> createState() => _GoalFormState();
 }
 
 class _GoalFormState extends ConsumerState<_GoalForm> {
-  final _name = TextEditingController();
-  final _target = TextEditingController();
-  String? _accountId;
-  DateTime? _date;
+  late final _name = TextEditingController(text: widget.goal?.name);
+  late final _target = TextEditingController(text: _plain(widget.goal?.target));
+  late String? _accountId = widget.goal?.accounts.firstOrNull?.id;
+  late DateTime? _date = widget.goal?.targetDate;
   bool _saving = false;
+
+  static String _plain(double? value) => value == null ? '' : (value == value.roundToDouble() ? '${value.toInt()}' : '$value');
 
   @override
   void dispose() {
@@ -377,13 +387,20 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
     final ledger = ref.read(currentLedgerProvider);
     setState(() => _saving = true);
     try {
-      await ref.read(apiProvider).post(ledgerPath(ledger, 'piggy-banks'), {
+      final goal = widget.goal;
+      final unchanged = goal != null && goal.accounts.any((account) => account.id == _accountId);
+      final body = {
         'name': _name.text.trim(),
-        'currency_id': ledger.currency.id,
+        'currency_id': goal?.currency.id ?? ledger.currency.id,
         'target_amount': _target.text.trim().isEmpty ? null : _target.text.trim(),
         'target_date': _date == null ? null : isoDate(_date!),
-        'account_ids': [_accountId],
-      });
+        'account_ids': unchanged ? [for (final account in goal.accounts) account.id] : [_accountId],
+      };
+      if (goal == null) {
+        await ref.read(apiProvider).post(ledgerPath(ledger, 'piggy-banks'), body);
+      } else {
+        await ref.read(apiProvider).patch(ledgerPath(ledger, 'piggy-banks/${goal.id}'), body);
+      }
       ref.invalidate(goalsProvider);
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
@@ -398,6 +415,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
     final palette = Palette.of(context);
     final accounts = ref.watch(accountsProvider('asset')).value ?? const <Account>[];
     _accountId ??= accounts.where((account) => account.role == 'savings').firstOrNull?.id ?? accounts.firstOrNull?.id;
+    final editing = widget.goal != null;
     final ready = _name.text.trim().isNotEmpty && _accountId != null && !_saving;
 
     return SingleChildScrollView(
@@ -437,7 +455,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
                 final picked = await showDatePicker(
                   context: context,
                   initialDate: _date ?? DateTime.now().add(const Duration(days: 90)),
-                  firstDate: DateTime.now(),
+                  firstDate: _date != null && _date!.isBefore(DateTime.now()) ? _date! : DateTime.now(),
                   lastDate: DateTime(2100),
                 );
                 if (picked != null) setState(() => _date = picked);
@@ -458,7 +476,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
             ),
           ),
           const SizedBox(height: 24),
-          FilledButton(onPressed: ready ? _save : null, child: Text(_saving ? 'Creating...' : 'Create goal')),
+          FilledButton(onPressed: ready ? _save : null, child: Text(_saving ? 'Saving...' : (editing ? 'Save changes' : 'Create goal'))),
         ],
       ),
     );

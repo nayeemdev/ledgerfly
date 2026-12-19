@@ -126,6 +126,18 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => context.push('/categories'),
               ),
               ListRow(
+                leading: const CategoryIcon(glyph: LucideIcons.tag, color: 'pink', size: 40),
+                title: 'Tags',
+                trailing: chevron,
+                onTap: () => context.push('/tags'),
+              ),
+              ListRow(
+                leading: const CategoryIcon(glyph: LucideIcons.repeat, color: 'indigo', size: 40),
+                title: 'Recurring',
+                trailing: chevron,
+                onTap: () => context.push('/recurring'),
+              ),
+              ListRow(
                 leading: const CategoryIcon(glyph: LucideIcons.chartPie, color: 'emerald', size: 40),
                 title: 'Budgets & bills',
                 trailing: chevron,

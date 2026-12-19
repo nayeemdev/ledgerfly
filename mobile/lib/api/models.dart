@@ -83,6 +83,18 @@ class Account {
     this.balance,
     this.role,
     this.liabilityDirection,
+    this.interest,
+    this.interestPeriod,
+    this.paymentDay,
+    this.iban,
+    this.bic,
+    this.accountNumber,
+    this.lowBalanceThreshold,
+    this.openingBalance,
+    this.openingBalanceDate,
+    this.notes,
+    this.group,
+    this.includeNetWorth = true,
   });
 
   factory Account.fromJson(Json json) => Account(
@@ -94,6 +106,18 @@ class Account {
     balance: json['balance']?.toString(),
     role: (json['asset_role'] ?? json['liability_type']) as String?,
     liabilityDirection: json['liability_direction'] as String?,
+    interest: json['interest']?.toString(),
+    interestPeriod: json['interest_period'] as String?,
+    paymentDay: json['credit_card_payment_day'] as int?,
+    iban: json['iban'] as String?,
+    bic: json['bic'] as String?,
+    accountNumber: json['account_number'] as String?,
+    lowBalanceThreshold: json['low_balance_threshold']?.toString(),
+    openingBalance: json['opening_balance']?.toString(),
+    openingBalanceDate: json['opening_balance_date'] as String?,
+    notes: json['notes'] as String?,
+    group: json['object_group'] as String?,
+    includeNetWorth: json['include_net_worth'] as bool? ?? true,
   );
 
   final String id;
@@ -104,6 +128,18 @@ class Account {
   final String? balance;
   final String? role;
   final String? liabilityDirection;
+  final String? interest;
+  final String? interestPeriod;
+  final int? paymentDay;
+  final String? iban;
+  final String? bic;
+  final String? accountNumber;
+  final String? lowBalanceThreshold;
+  final String? openingBalance;
+  final String? openingBalanceDate;
+  final String? notes;
+  final String? group;
+  final bool includeNetWorth;
 
   bool get isOwn => type == 'asset' || type == 'liability';
 }
@@ -218,19 +254,48 @@ class BudgetLimit {
 }
 
 class Budget {
-  const Budget({required this.id, required this.name, required this.limits, required this.spent});
+  const Budget({
+    required this.id,
+    required this.name,
+    required this.limits,
+    required this.spent,
+    this.active = true,
+    this.autoType,
+    this.autoAmount,
+    this.autoPeriod,
+    this.autoCurrency,
+  });
 
   factory Budget.fromJson(Json json) => Budget(
     id: json['id'] as String,
     name: json['name'] as String,
     limits: _list(json['limits'], BudgetLimit.fromJson),
     spent: _list(json['spent'], Amount.fromJson),
+    active: json['active'] as bool? ?? true,
+    autoType: json['auto_budget_type'] as String?,
+    autoAmount: json['auto_budget_amount']?.toString(),
+    autoPeriod: json['auto_budget_period'] as String?,
+    autoCurrency: json['auto_budget_currency'] is Map ? Currency.fromJson(json['auto_budget_currency'] as Json) : null,
   );
 
   final String id;
   final String name;
   final List<BudgetLimit> limits;
   final List<Amount> spent;
+  final bool active;
+  final String? autoType;
+  final String? autoAmount;
+  final String? autoPeriod;
+  final Currency? autoCurrency;
+}
+
+class AvailableBudget {
+  const AvailableBudget({required this.currency, required this.amount});
+
+  factory AvailableBudget.fromJson(Json json) => AvailableBudget(currency: Currency.fromJson(json['currency'] as Json), amount: json['amount'].toString());
+
+  final Currency currency;
+  final String amount;
 }
 
 class Bill {
@@ -245,6 +310,11 @@ class Bill {
     required this.paidCount,
     this.nextExpected,
     this.group,
+    this.date,
+    this.skip = 0,
+    this.endDate,
+    this.notes,
+    this.active = true,
   });
 
   factory Bill.fromJson(Json json) => Bill(
@@ -258,6 +328,11 @@ class Bill {
     nextExpected: _date(json['next_expected_date']),
     expectedDates: (json['expected_dates'] as List? ?? const []).map((date) => DateTime.parse(date as String)).toList(),
     paidCount: (json['payments'] as List? ?? const []).length,
+    date: _date(json['date']),
+    skip: json['skip'] as int? ?? 0,
+    endDate: _date(json['end_date']),
+    notes: json['notes'] as String?,
+    active: json['active'] as bool? ?? true,
   );
 
   final String id;
@@ -270,6 +345,11 @@ class Bill {
   final DateTime? nextExpected;
   final List<DateTime> expectedDates;
   final int paidCount;
+  final DateTime? date;
+  final int skip;
+  final DateTime? endDate;
+  final String? notes;
+  final bool active;
 
   bool get isPaid => expectedDates.isNotEmpty && paidCount >= expectedDates.length;
   bool get isDue => expectedDates.isNotEmpty && !isPaid;
@@ -799,4 +879,98 @@ class Zakat {
   final double rate;
   final bool due;
   final String zakat;
+}
+
+class Tag {
+  const Tag({required this.id, required this.name, this.description, this.date, this.count});
+
+  factory Tag.fromJson(Json json) => Tag(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    description: json['description'] as String?,
+    date: _date(json['date']),
+    count: json['transactions_count'] as int?,
+  );
+
+  final String id;
+  final String name;
+  final String? description;
+  final DateTime? date;
+  final int? count;
+}
+
+class Repetition {
+  const Repetition({required this.type, required this.moment, required this.skip, required this.weekend});
+
+  factory Repetition.fromJson(Json json) => Repetition(
+    type: json['type'] as String,
+    moment: json['moment']?.toString() ?? '',
+    skip: json['skip'] as int? ?? 0,
+    weekend: json['weekend'] as String? ?? 'keep',
+  );
+
+  final String type;
+  final String moment;
+  final int skip;
+  final String weekend;
+}
+
+class Recurrence {
+  const Recurrence({
+    required this.id,
+    required this.type,
+    required this.title,
+    required this.firstDate,
+    required this.active,
+    required this.repetition,
+    required this.description,
+    required this.amount,
+    required this.currency,
+    required this.source,
+    required this.destination,
+    required this.upcoming,
+    this.repeatUntil,
+    this.maxOccurrences,
+    this.category,
+    this.budgetId,
+  });
+
+  factory Recurrence.fromJson(Json json) {
+    final split = _list(json['transactions'], (item) => item).firstOrNull ?? const <String, dynamic>{};
+    return Recurrence(
+      id: json['id'] as String,
+      type: json['type'] as String,
+      title: json['title'] as String,
+      firstDate: DateTime.parse(json['first_date'] as String),
+      repeatUntil: _date(json['repeat_until']),
+      maxOccurrences: json['max_occurrences'] as int?,
+      active: json['active'] as bool? ?? true,
+      repetition: json['repetition'] is Map ? Repetition.fromJson(json['repetition'] as Json) : const Repetition(type: 'monthly', moment: '1', skip: 0, weekend: 'keep'),
+      description: split['description'] as String? ?? json['title'] as String,
+      amount: split['amount']?.toString() ?? '0',
+      currency: split['currency'] is Map ? Currency.fromJson(split['currency'] as Json) : null,
+      source: AccountRef.fromJson(split['source'] as Json),
+      destination: AccountRef.fromJson(split['destination'] as Json),
+      category: split['category'] is Map ? NamedRef.fromJson(split['category'] as Json) : null,
+      budgetId: split['budget'] is Map ? (split['budget'] as Json)['id'] as String? : null,
+      upcoming: (json['upcoming'] as List? ?? const []).map((date) => DateTime.parse(date as String)).toList(),
+    );
+  }
+
+  final String id;
+  final String type;
+  final String title;
+  final DateTime firstDate;
+  final DateTime? repeatUntil;
+  final int? maxOccurrences;
+  final bool active;
+  final Repetition repetition;
+  final String description;
+  final String amount;
+  final Currency? currency;
+  final AccountRef source;
+  final AccountRef destination;
+  final NamedRef? category;
+  final String? budgetId;
+  final List<DateTime> upcoming;
 }

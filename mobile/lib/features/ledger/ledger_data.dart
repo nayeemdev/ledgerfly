@@ -30,6 +30,11 @@ final accountProvider = FutureProvider.autoDispose.family<Account, String>((ref,
   return Account.fromJson(response['data'] as Json);
 });
 
+final currenciesProvider = FutureProvider.autoDispose<List<Currency>>((ref) async {
+  final response = await ref.watch(apiProvider).get('currencies');
+  return _data(response, Currency.fromJson);
+});
+
 final categoriesProvider = FutureProvider.autoDispose<List<NamedRef>>((ref) async {
   final ledger = ref.watch(currentLedgerProvider);
   final response = await ref.watch(apiProvider).get(ledgerPath(ledger, 'categories'), query: {'per_page': _all});
@@ -40,6 +45,25 @@ final budgetsProvider = FutureProvider.autoDispose<List<Budget>>((ref) async {
   final ledger = ref.watch(currentLedgerProvider);
   final response = await ref.watch(apiProvider).get(ledgerPath(ledger, 'budgets'), query: {'active': 1});
   return _data(response, Budget.fromJson);
+});
+
+final availableBudgetsProvider = FutureProvider.autoDispose<List<AvailableBudget>>((ref) async {
+  final ledger = ref.watch(currentLedgerProvider);
+  final (start, end) = Dates.thisMonth();
+  final response = await ref.watch(apiProvider).get(ledgerPath(ledger, 'available-budgets'), query: {'start': isoDate(start), 'end': isoDate(end)});
+  return _data(response, AvailableBudget.fromJson);
+});
+
+final tagsProvider = FutureProvider.autoDispose<List<Tag>>((ref) async {
+  final ledger = ref.watch(currentLedgerProvider);
+  final response = await ref.watch(apiProvider).get(ledgerPath(ledger, 'tags'), query: {'per_page': _all});
+  return _data(response, Tag.fromJson);
+});
+
+final recurrencesProvider = FutureProvider.autoDispose<List<Recurrence>>((ref) async {
+  final ledger = ref.watch(currentLedgerProvider);
+  final response = await ref.watch(apiProvider).get(ledgerPath(ledger, 'recurrences'), query: {'per_page': _all});
+  return _data(response, Recurrence.fromJson);
 });
 
 final billsProvider = FutureProvider.autoDispose<List<Bill>>((ref) async {
@@ -125,6 +149,9 @@ void refreshLedgerData(void Function(ProviderOrFamily provider) invalidate) {
   invalidate(accountProvider);
   invalidate(budgetsProvider);
   invalidate(billsProvider);
+  invalidate(availableBudgetsProvider);
+  invalidate(tagsProvider);
+  invalidate(recurrencesProvider);
   invalidate(transactionsProvider);
   invalidate(frequentProvider);
   invalidate(reportProvider);

@@ -63,4 +63,42 @@ void main() {
     expect(restored.body, {'transactions': []});
     expect(restored.receipt, '/tmp/receipt.jpg');
   });
+
+  test('an account keeps the details the edit form needs', () {
+    final account = Account.fromJson({
+      'id': 'a1',
+      'name': 'Car loan',
+      'type': 'liability',
+      'active': true,
+      'liability_type': 'loan',
+      'liability_direction': 'owed',
+      'interest': '7.5',
+      'interest_period': 'yearly',
+      'opening_balance': '120000.00',
+      'opening_balance_date': '2026-01-01',
+      'include_net_worth': false,
+    });
+
+    expect(account.role, 'loan');
+    expect(account.liabilityDirection, 'owed');
+    expect(account.interest, '7.5');
+    expect(account.openingBalance, '120000.00');
+    expect(account.includeNetWorth, isFalse);
+  });
+
+  test('a budget keeps its automatic amount settings', () {
+    final budget = Budget.fromJson({
+      'id': 'b1',
+      'name': 'Groceries',
+      'active': true,
+      'auto_budget_type': 'rollover',
+      'auto_budget_amount': '70000.00',
+      'auto_budget_period': 'monthly',
+      'auto_budget_currency': {'id': 'c1', 'code': 'BDT', 'decimal_places': 2},
+    });
+
+    expect(budget.autoType, 'rollover');
+    expect(budget.autoAmount, '70000.00');
+    expect(budget.autoCurrency?.code, 'BDT');
+  });
 }

@@ -10,7 +10,9 @@ import '../../shared/format.dart';
 import '../../shared/widgets.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_data.dart';
+import '../auth/session.dart';
 import '../transactions/transaction_list.dart';
+import 'account_form.dart';
 
 const _types = {'asset': 'Assets', 'liability': 'Liabilities', 'expense': 'Expense', 'revenue': 'Revenue'};
 
@@ -67,9 +69,15 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
     final accounts = ref.watch(accountsProvider(_type));
+    final canEdit = ref.watch(currentLedgerProvider).canEdit;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Accounts')),
+      appBar: AppBar(
+        title: const Text('Accounts'),
+        actions: [
+          if (canEdit) IconButton(tooltip: 'New account', icon: const Icon(LucideIcons.plus), onPressed: () => showAccountSheet(context, type: _type)),
+        ],
+      ),
       body: RefreshIndicator.adaptive(
         onRefresh: () => ref.refresh(accountsProvider(_type).future),
         child: ListView(
@@ -92,8 +100,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                       icon: LucideIcons.wallet,
                       title: 'Nothing here yet',
                       message: _type == 'expense' || _type == 'revenue'
-                          ? 'These are created for you as you record transactions.'
-                          : 'Add accounts from the web app.',
+                          ? 'These are created for you as you record transactions, or add one with the + button.'
+                          : 'Tap the + button to add your first one.',
                     )
                   : Column(children: [for (final account in accounts) AccountTile(account)]),
             ),
@@ -136,9 +144,56 @@ class AccountScreen extends ConsumerWidget {
     final palette = Palette.of(context);
     final account = ref.watch(accountProvider(accountId)).value ?? initial;
     final currency = account?.currency ?? ref.watch(currentLedgerProvider).currency;
+    final canEdit = ref.watch(currentLedgerProvider).canEdit;
+
+    Future<void> edit() async {
+      if (account != null) await showAccountSheet(context, type: account.type, account: account);
+    }
+
+    Future<void> reconcile() async {
+      if (account == null) return;
+      if (await showReconcileSheet(context, account) && context.mounted) showToast(context, 'Account reconciled');
+    }
+
+    Future<void> remove() async {
+      if (account == null) return;
+      final confirmed = await showConfirm(
+        context,
+        icon: LucideIcons.trash2,
+        title: 'Delete ${account.name}?',
+        message: 'Its transactions stay in your history. This cannot be undone.',
+        confirm: 'Delete',
+      );
+      if (!confirmed || !context.mounted) return;
+      try {
+        await ref.read(apiProvider).delete(ledgerPath(ref.read(currentLedgerProvider), 'accounts/${account.id}'));
+        refreshLedgerData(ref.invalidate);
+        if (context.mounted) closeScreen(context);
+      } catch (error) {
+        if (context.mounted) showError(context, error);
+      }
+    }
 
     return Scaffold(
-      appBar: AppBar(title: Text(account?.name ?? 'Account')),
+      appBar: AppBar(
+        title: Text(account?.name ?? 'Account'),
+        actions: [
+          if (account != null && canEdit)
+            PopupMenuButton<String>(
+              icon: const Icon(LucideIcons.ellipsisVertical),
+              onSelected: (value) => switch (value) {
+                'edit' => edit(),
+                'reconcile' => reconcile(),
+                _ => remove(),
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                if (account.isOwn) const PopupMenuItem(value: 'reconcile', child: Text('Reconcile')),
+                const PopupMenuItem(value: 'delete', child: Text('Delete')),
+              ],
+            ),
+        ],
+      ),
       body: TransactionList(
         filter: (query: '', type: null, accountId: accountId),
         header: [

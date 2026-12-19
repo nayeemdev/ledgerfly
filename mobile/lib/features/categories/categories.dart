@@ -205,6 +205,28 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
     }
   }
 
+  Future<void> _delete() async {
+    final category = widget.category!;
+    final confirmed = await showConfirm(
+      context,
+      icon: LucideIcons.trash2,
+      title: 'Delete ${category.name}?',
+      message: 'Transactions keep their history but lose this category.',
+      confirm: 'Delete',
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      await ref.read(apiProvider).delete(ledgerPath(ref.read(currentLedgerProvider), 'categories/${category.id}'));
+      refreshLedgerData(ref.invalidate);
+      if (mounted) Navigator.pop(context);
+    } catch (error) {
+      if (mounted) showError(context, error);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
@@ -288,6 +310,11 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
             onPressed: _name.text.trim().isEmpty || _saving ? null : _save,
             child: Text(widget.category == null ? 'Add category' : 'Save changes'),
           ),
+          if (widget.category != null)
+            TextButton(
+              onPressed: _saving ? null : _delete,
+              child: Text('Delete category', style: TextStyle(color: palette.negative)),
+            ),
         ],
       ),
     );
