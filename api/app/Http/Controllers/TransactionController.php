@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Transactions\SaveTransactionGroup;
+use App\Actions\Transactions\SaveTransactionWithFee;
 use App\Enums\TransactionType;
 use App\Events\TransactionGroupDeleted;
 use App\Http\Requests\TransactionGroupRequest;
@@ -28,6 +29,7 @@ class TransactionController extends Controller
 {
     public function __construct(
         private SaveTransactionGroup $saveGroup,
+        private SaveTransactionWithFee $saveWithFee,
         private TransactionSearch $search,
     ) {}
 
@@ -88,8 +90,10 @@ class TransactionController extends Controller
     {
         /** @var array{title?: ?string, transactions: list<array<string, mixed>>} $data */
         $data = $request->validated();
+        $fee = $data['fee'] ?? null;
+        unset($data['fee']);
 
-        return $this->show($ledger, $this->saveGroup->handle($ledger, $user, $data));
+        return $this->show($ledger, $fee === null ? $this->saveGroup->handle($ledger, $user, $data) : $this->saveWithFee->handle($ledger, $user, $data, $fee));
     }
 
     public function show(Ledger $ledger, TransactionGroup $transactionGroup): TransactionGroupResource

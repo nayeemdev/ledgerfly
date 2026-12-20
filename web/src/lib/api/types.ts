@@ -197,7 +197,9 @@ export type SplitInput = {
   notes?: string | null
 }
 
-export type TransactionGroupInput = { title?: string | null; transactions: SplitInput[] }
+export type FeeInput = { amount: string; included: boolean }
+
+export type TransactionGroupInput = { title?: string | null; transactions: SplitInput[]; fee?: FeeInput }
 
 export type Frequency = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'half_year' | 'yearly'
 export type AutoBudgetType = 'reset' | 'rollover' | 'adjusted'

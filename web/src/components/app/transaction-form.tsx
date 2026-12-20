@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { PlusIcon, Trash2Icon } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -14,6 +14,7 @@ import { useLedger } from '@/hooks/use-ledger'
 import { ApiError } from '@/lib/api/client'
 import { accountsQuery, activeBudgetsQuery, billsQuery, categoriesQuery, frequentQuery, tagsQuery } from '@/lib/api/queries'
 import type { Account, Transaction, TransactionGroupInput } from '@/lib/api/types'
+import { formatMoney } from '@/lib/format'
 import { notifyError } from '@/lib/forms'
 import { transactionTypeLabels } from '@/lib/labels'
 import { allowedAccountTypes, isCounterparty, type AccountChoice } from '@/lib/transactions'
@@ -30,6 +31,7 @@ import {
   accountRef,
   defaultOwnAccount,
   emptySplit,
+  noFee,
   ownSideOf,
   toInput,
   transactionSchema,
@@ -65,6 +67,8 @@ function applyServerErrors(error: unknown, form: UseFormReturn<TransactionFormVa
 
     if (match && field) {
       form.setError(`splits.${Number(match[1])}.${field}`, { message: messages[0] })
+    } else if (key.startsWith('fee')) {
+      form.setError('fee.amount', { message: messages[0] })
     } else {
       form.setError('root', { message: messages[0] })
     }
@@ -76,11 +80,12 @@ type TransactionFormProps = {
   onSubmit: (input: TransactionGroupInput) => Promise<unknown>
   submitLabel: string
   allowSplits?: boolean
+  allowFee?: boolean
   quickPicks?: boolean
   onCancel?: () => void
 }
 
-export function TransactionForm({ defaultValues, onSubmit, submitLabel, allowSplits = true, quickPicks = true, onCancel }: TransactionFormProps) {
+export function TransactionForm({ defaultValues, onSubmit, submitLabel, allowSplits = true, allowFee = false, quickPicks = true, onCancel }: TransactionFormProps) {
   const { t } = useTranslation()
   const ledger = useLedger()
   const labels = transactionTypeLabels()
@@ -169,6 +174,8 @@ export function TransactionForm({ defaultValues, onSubmit, submitLabel, allowSpl
           <SplitFields form={form} index={index} accounts={accounts} autoFocus={index === 0} showQuickPicks={quickPicks && fields.length === 1} />
         </div>
       ))}
+
+      {allowFee && fields.length === 1 && type !== 'deposit' && <FeeFields form={form} accounts={accounts} />}
 
       {form.formState.errors.root && <p className="text-destructive text-sm">{form.formState.errors.root.message}</p>}
 
@@ -425,5 +432,83 @@ function SplitFields({ form, index, accounts, autoFocus, showQuickPicks }: Split
         {(field) => <Textarea rows={2} {...field} />}
       </FormField>
     </FieldGroup>
+  )
+}
+
+function FeeFields({ form, accounts }: { form: UseFormReturn<TransactionFormValues>; accounts: Account[] }) {
+  const { t } = useTranslation()
+  const ledger = useLedger()
+  const fee = useWatch({ control: form.control, name: 'fee' })
+  const split = useWatch({ control: form.control, name: 'splits.0' })
+  const [open, setOpen] = useState(false)
+  const sourceId = split.source && 'id' in split.source ? split.source.id : null
+  const source = sourceId ? accounts.find((account) => account.id === sourceId) : undefined
+  const currency = source?.currency ?? ledger.primary_currency
+  const amount = Number(split.amount) || 0
+  const feeAmount = Number(fee.amount) || 0
+  const showSummary = amount > 0 && feeAmount > 0 && !(fee.included && feeAmount >= amount)
+  const charged = fee.included ? amount : amount + feeAmount
+  const arrives = fee.included ? amount - feeAmount : amount
+
+  if (!open && !fee.amount) {
+    return (
+      <Button type="button" variant="ghost" size="sm" className="-ml-2" onClick={() => setOpen(true)}>
+        <PlusIcon />
+        {t('Add a fee')}
+      </Button>
+    )
+  }
+
+  return (
+    <div className="bg-muted/40 space-y-4 rounded-lg border p-4">
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-medium">{t('Fee')}</span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            form.setValue('fee', noFee, { shouldValidate: true })
+            setOpen(false)
+          }}
+        >
+          <Trash2Icon />
+          {t('Remove')}
+        </Button>
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[10rem_1fr]">
+        <FormField control={form.control} name="fee.amount" label={t('Fee amount')}>
+          {(field) => <MoneyInput {...field} currency={currency.code} />}
+        </FormField>
+        <FormField control={form.control} name="fee.included" label={t('Is the fee part of the amount?')}>
+          {(field) => (
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              value={field.value ? 'included' : 'excluded'}
+              onValueChange={(value) => value && field.onChange(value === 'included')}
+              className="justify-start"
+            >
+              <ToggleGroupItem value="excluded" className="px-4">
+                {t('On top of the amount')}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="included" className="px-4">
+                {t('Included in the amount')}
+              </ToggleGroupItem>
+            </ToggleGroup>
+          )}
+        </FormField>
+      </div>
+      {showSummary && (
+        <p className="text-muted-foreground text-sm">
+          {t('{{account}} is charged {{charged}}, {{arrives}} goes through and {{fee}} is recorded as a fee expense.', {
+            account: source?.name ?? t('Your account'),
+            charged: formatMoney(String(charged), currency.code),
+            arrives: formatMoney(String(arrives), currency.code),
+            fee: formatMoney(String(feeAmount), currency.code),
+          })}
+        </p>
+      )}
+    </div>
   )
 }

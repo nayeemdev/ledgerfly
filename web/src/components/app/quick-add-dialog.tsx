@@ -50,6 +50,7 @@ export function QuickAddDialog({ open, onOpenChange, defaults }: QuickAddDialogP
           defaultValues={values}
           submitLabel={editing ? t('Save changes') : t('Save')}
           quickPicks={!editing}
+          allowFee={!editing}
           onCancel={() => onOpenChange(false)}
           onSubmit={async (input) => {
             await save.mutateAsync(input)

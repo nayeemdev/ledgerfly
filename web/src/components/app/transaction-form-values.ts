@@ -27,7 +27,16 @@ export const transactionSchema = z.object({
         })
     )
     .min(1),
+  fee: z.object({ amount: z.string(), included: z.boolean() }),
 }).superRefine((values, context) => {
+  const fee = Number(values.fee.amount)
+
+  if (values.fee.amount && !(fee > 0)) {
+    context.addIssue({ code: 'custom', path: ['fee', 'amount'], message: 'Enter an amount' })
+  } else if (values.fee.amount && values.fee.included && fee >= Number(values.splits[0]?.amount)) {
+    context.addIssue({ code: 'custom', path: ['fee', 'amount'], message: 'The fee must be less than the amount when it is included in it' })
+  }
+
   values.splits.forEach((split, index) => {
     for (const side of ['source', 'destination'] as const) {
       if (!split[side] && !isCounterparty(values.type, side)) {
@@ -40,6 +49,8 @@ export const transactionSchema = z.object({
 export type TransactionFormValues = z.infer<typeof transactionSchema>
 export type SplitValues = TransactionFormValues['splits'][number]
 export type EditableType = TransactionFormValues['type']
+
+export const noFee = { amount: '', included: false }
 
 export function emptySplit(overrides: Partial<SplitValues> = {}): SplitValues {
   return {
@@ -72,6 +83,7 @@ export function newTransactionValues(type: EditableType = 'withdrawal', accountI
     date: todayIso(),
     title: '',
     splits: [emptySplit(type === 'deposit' ? { destination: own } : { source: own })],
+    fee: noFee,
   }
 }
 
@@ -86,6 +98,7 @@ export function groupToFormValues(group: TransactionGroup): TransactionFormValue
     type: first.type as EditableType,
     date: first.date,
     title: group.title ?? '',
+    fee: noFee,
     splits: group.transactions.map((transaction) =>
       emptySplit({
         description: transaction.description,
@@ -106,7 +119,10 @@ export function groupToFormValues(group: TransactionGroup): TransactionFormValue
 export function toInput(values: TransactionFormValues, accounts: Account[]): TransactionGroupInput {
   const byId = new Map(accounts.map((account) => [account.id, account]))
 
+  const fee = values.fee.amount && values.splits.length === 1 && values.type !== 'deposit' ? values.fee : undefined
+
   return {
+    ...(fee && { fee }),
     title: values.splits.length > 1 ? values.title || null : null,
     transactions: values.splits.map((split): SplitInput => {
       const destination = split.destination && 'id' in split.destination ? byId.get(split.destination.id) : undefined

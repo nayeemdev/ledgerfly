@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\TransactionType;
 use App\Rules\Amount;
+use App\Support\Money;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -35,6 +36,11 @@ class TransactionGroupRequest extends FormRequest
             'transactions.*.tags' => ['nullable', 'array'],
             'transactions.*.tags.*' => ['nullable', 'string', 'max:255'],
             'transactions.*.notes' => ['nullable', 'string', 'max:65000'],
+            'fee' => $this->isMethod('POST') ? ['nullable', 'array'] : ['prohibited'],
+            'fee.amount' => ['required_with:fee', Amount::positive()],
+            'fee.included' => ['sometimes', 'boolean'],
+            'fee.payee' => ['nullable', 'string', 'max:255'],
+            'fee.category_name' => ['nullable', 'string', 'max:255'],
         ];
     }
 
@@ -50,7 +56,39 @@ class TransactionGroupRequest extends FormRequest
                 if (count($types) > 1) {
                     $validator->errors()->add('transactions', __('All splits in a transaction must have the same type.'));
                 }
+
+                $this->validateFee($validator);
             },
         ];
+    }
+
+    private function validateFee(Validator $validator): void
+    {
+        $fee = $this->input('fee');
+
+        if (! is_array($fee) || $validator->errors()->isNotEmpty()) {
+            return;
+        }
+
+        $splits = (array) $this->input('transactions', []);
+        $split = (array) ($splits[0] ?? []);
+
+        if (count($splits) !== 1 || ! in_array($split['type'] ?? null, [TransactionType::Withdrawal->value, TransactionType::Transfer->value], true)) {
+            $validator->errors()->add('fee', __('A fee can only be added to a single expense or transfer.'));
+
+            return;
+        }
+
+        if (empty($split['source_id']) || ! empty($split['foreign_amount'])) {
+            $validator->errors()->add('fee', __('A fee needs a source account and cannot be combined with a foreign amount.'));
+
+            return;
+        }
+
+        $remaining = Money::of((string) $split['amount'])->sub(Money::of((string) $fee['amount']))->value;
+
+        if (($fee['included'] ?? false) && (Money::isZero($remaining) || Money::isNegative($remaining))) {
+            $validator->errors()->add('fee.amount', __('The fee must be less than the amount when it is included in it.'));
+        }
     }
 }

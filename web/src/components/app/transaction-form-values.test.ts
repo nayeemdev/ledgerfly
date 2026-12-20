@@ -1,5 +1,5 @@
 import type { Account, TransactionGroup } from '@/lib/api/types'
-import { emptySplit, groupToFormValues, toInput } from './transaction-form-values'
+import { emptySplit, groupToFormValues, noFee, toInput } from './transaction-form-values'
 
 const currency = (id: string, code: string) => ({ id, code, name: code, decimal_places: 2 })
 
@@ -13,6 +13,7 @@ describe('toInput', () => {
         type: 'withdrawal',
         date: '2026-11-02',
         title: '',
+        fee: noFee,
         splits: [
           emptySplit({
             description: ' Coffee ',
@@ -43,7 +44,7 @@ describe('toInput', () => {
         type: 'transfer',
         date: '2026-11-02',
         title: '',
-        splits: [emptySplit({ description: 'Move', amount: '100', source: { id: 'a1' }, destination: { id: 'a2' }, foreign_amount: '92' })],
+        fee: noFee, splits: [emptySplit({ description: 'Move', amount: '100', source: { id: 'a1' }, destination: { id: 'a2' }, foreign_amount: '92' })],
       },
       [account('a1', 'USD'), account('a2', 'EUR')],
     )
@@ -53,7 +54,7 @@ describe('toInput', () => {
 
   it('keeps the title only for split transactions', () => {
     const split = emptySplit({ description: 'a', amount: '1', source: { id: 'a1' }, destination: { name: 'x' } })
-    const input = toInput({ type: 'withdrawal', date: '2026-11-02', title: 'Mall', splits: [split, split] }, [])
+    const input = toInput({ type: 'withdrawal', date: '2026-11-02', title: 'Mall', fee: noFee, splits: [split, split] }, [])
 
     expect(input.title).toBe('Mall')
   })
@@ -62,7 +63,7 @@ describe('toInput', () => {
 describe('payee defaults', () => {
   it('uses the description as payee when none is chosen', () => {
     const input = toInput(
-      { type: 'withdrawal', date: '2026-11-03', title: '', splits: [emptySplit({ description: ' Rickshaw ', amount: '60', source: { id: 'a1' } })] },
+      { type: 'withdrawal', date: '2026-11-03', title: '', fee: noFee, splits: [emptySplit({ description: ' Rickshaw ', amount: '60', source: { id: 'a1' } })] },
       [account('a1', 'BDT')],
     )
 
@@ -97,5 +98,19 @@ describe('groupToFormValues', () => {
       category: { id: 'c3', name: 'Food' },
       tags: ['weekly'],
     })
+  })
+})
+
+describe('toInput fee', () => {
+  const base = { type: 'transfer' as const, date: '2026-11-02', title: '', splits: [emptySplit({ description: 'Card bill', amount: '30000', source: { id: 'a1' }, destination: { id: 'a2' } })] }
+
+  it('sends the fee with whether it is included in the amount', () => {
+    expect(toInput({ ...base, fee: { amount: '60', included: true } }, []).fee).toEqual({ amount: '60', included: true })
+  })
+
+  it('leaves the fee out when it is empty, split, or on income', () => {
+    expect(toInput({ ...base, fee: noFee }, []).fee).toBeUndefined()
+    expect(toInput({ ...base, fee: { amount: '60', included: false }, splits: [base.splits[0], base.splits[0]] }, []).fee).toBeUndefined()
+    expect(toInput({ ...base, type: 'deposit', fee: { amount: '60', included: false } }, []).fee).toBeUndefined()
   })
 })
