@@ -974,3 +974,84 @@ class Recurrence {
   final String? budgetId;
   final List<DateTime> upcoming;
 }
+
+class RuleTrigger {
+  const RuleTrigger({required this.type, this.value, this.negated = false});
+
+  factory RuleTrigger.fromJson(Json json) =>
+      RuleTrigger(type: json['type'] as String, value: json['value'] as String?, negated: json['negated'] as bool? ?? false);
+
+  final String type;
+  final String? value;
+  final bool negated;
+
+  RuleTrigger copyWith({String? type, String? value, bool? negated}) =>
+      RuleTrigger(type: type ?? this.type, value: value ?? this.value, negated: negated ?? this.negated);
+
+  Json toJson() => {'type': type, 'value': value, 'negated': negated};
+}
+
+class RuleAction {
+  const RuleAction({required this.type, this.value});
+
+  factory RuleAction.fromJson(Json json) => RuleAction(type: json['type'] as String, value: json['value'] as String?);
+
+  final String type;
+  final String? value;
+
+  RuleAction copyWith({String? type, String? value}) => RuleAction(type: type ?? this.type, value: value ?? this.value);
+
+  Json toJson() => {'type': type, 'value': value};
+}
+
+class Rule {
+  const Rule({
+    required this.id,
+    required this.groupId,
+    required this.title,
+    required this.triggerOn,
+    required this.strict,
+    required this.stopProcessing,
+    required this.active,
+    required this.triggers,
+    required this.actions,
+  });
+
+  factory Rule.fromJson(Json json) => Rule(
+    id: json['id'] as String,
+    groupId: json['rule_group_id'] as String,
+    title: json['title'] as String,
+    triggerOn: json['trigger_on'] as String? ?? 'both',
+    strict: json['strict'] as bool? ?? true,
+    stopProcessing: json['stop_processing'] as bool? ?? false,
+    active: json['active'] as bool? ?? true,
+    triggers: _list(json['triggers'], RuleTrigger.fromJson),
+    actions: _list(json['actions'], RuleAction.fromJson),
+  );
+
+  final String id;
+  final String groupId;
+  final String title;
+  final String triggerOn;
+  final bool strict;
+  final bool stopProcessing;
+  final bool active;
+  final List<RuleTrigger> triggers;
+  final List<RuleAction> actions;
+}
+
+class RuleGroup {
+  const RuleGroup({required this.id, required this.title, required this.active, required this.rules});
+
+  factory RuleGroup.fromJson(Json json) => RuleGroup(
+    id: json['id'] as String,
+    title: json['title'] as String,
+    active: json['active'] as bool? ?? true,
+    rules: _list(json['rules'], Rule.fromJson),
+  );
+
+  final String id;
+  final String title;
+  final bool active;
+  final List<Rule> rules;
+}

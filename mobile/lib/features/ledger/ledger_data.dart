@@ -66,6 +66,22 @@ final recurrencesProvider = FutureProvider.autoDispose<List<Recurrence>>((ref) a
   return _data(response, Recurrence.fromJson);
 });
 
+final ruleGroupsProvider = FutureProvider.autoDispose<List<RuleGroup>>((ref) async {
+  final ledger = ref.watch(currentLedgerProvider);
+  final response = await ref.watch(apiProvider).get(ledgerPath(ledger, 'rule-groups'));
+  return _data(response, RuleGroup.fromJson);
+});
+
+/// Which trigger and action types need a value typed in, keyed as "triggers:type" and "actions:type".
+final ruleOptionsProvider = FutureProvider.autoDispose<Map<String, bool>>((ref) async {
+  final response = await ref.watch(apiProvider).get('rule-options');
+  final data = response['data'] as Json;
+  return {
+    for (final kind in const ['triggers', 'actions'])
+      for (final option in data[kind] as List) '$kind:${(option as Json)['type']}': option['needs_value'] as bool,
+  };
+});
+
 final billsProvider = FutureProvider.autoDispose<List<Bill>>((ref) async {
   final ledger = ref.watch(currentLedgerProvider);
   final response = await ref.watch(apiProvider).get(ledgerPath(ledger, 'bills'), query: {'active': 1});
@@ -152,6 +168,7 @@ void refreshLedgerData(void Function(ProviderOrFamily provider) invalidate) {
   invalidate(availableBudgetsProvider);
   invalidate(tagsProvider);
   invalidate(recurrencesProvider);
+  invalidate(ruleGroupsProvider);
   invalidate(transactionsProvider);
   invalidate(frequentProvider);
   invalidate(reportProvider);

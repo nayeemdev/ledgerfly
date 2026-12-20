@@ -101,4 +101,35 @@ void main() {
     expect(budget.autoAmount, '70000.00');
     expect(budget.autoCurrency?.code, 'BDT');
   });
+
+  test('a rule group keeps its rules, conditions and actions', () {
+    final group = RuleGroup.fromJson({
+      'id': 'g1',
+      'title': 'My rules',
+      'active': true,
+      'rules': [
+        {
+          'id': 'r1',
+          'rule_group_id': 'g1',
+          'title': 'Uber',
+          'trigger_on': 'store',
+          'strict': false,
+          'stop_processing': true,
+          'active': true,
+          'triggers': [
+            {'type': 'description_contains', 'value': 'Uber', 'negated': true},
+          ],
+          'actions': [
+            {'type': 'set_category', 'value': 'Transport'},
+          ],
+        },
+      ],
+    });
+
+    final rule = group.rules.single;
+    expect(rule.strict, isFalse);
+    expect(rule.triggers.single.negated, isTrue);
+    expect(rule.actions.single.value, 'Transport');
+    expect(rule.triggers.single.toJson(), {'type': 'description_contains', 'value': 'Uber', 'negated': true});
+  });
 }

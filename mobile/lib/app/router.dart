@@ -11,6 +11,7 @@ import '../features/auth/login_screen.dart';
 import '../features/auth/session.dart';
 import '../features/categories/categories.dart';
 import '../features/recurring/recurring_screen.dart';
+import '../features/rules/rules_screen.dart';
 import '../features/tags/tags_screen.dart';
 import '../features/goals/goals_screen.dart';
 import '../features/investments/investment_calendar_screen.dart';
@@ -92,6 +93,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       pushed('/categories', (_) => const CategoriesScreen()),
       pushed('/tags', (_) => const TagsScreen()),
       pushed('/recurring', (_) => const RecurringScreen()),
+      pushed('/rules', (_) => const RulesScreen()),
       pushed('/notifications', (_) => const NotificationsScreen()),
       pushed('/goals/:id', (state) => GoalScreen(goalId: state.pathParameters['id']!, color: state.extra as String? ?? 'sky')),
       StatefulShellRoute.indexedStack(

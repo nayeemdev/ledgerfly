@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +19,9 @@ import '../ledger/ledger.dart';
 import '../ledger/ledger_data.dart';
 import '../receipts/receipts.dart';
 import 'outbox.dart';
+
+/// Below this height the screen scrolls instead of squeezing the keypad.
+const _minContentHeight = 700.0;
 
 const _types = {'withdrawal': 'Expense', 'deposit': 'Income', 'transfer': 'Transfer'};
 
@@ -47,6 +52,8 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
   String? _budgetId;
   String _tags = '';
   String _notes = '';
+  String _fee = '';
+  bool _feeIncluded = false;
   String? _receipt;
   bool _saving = false;
   bool _pickedAccount = false;
@@ -142,8 +149,10 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
     };
     final ledger = ref.read(currentLedgerProvider);
     final api = ref.read(apiProvider);
+    final feeAmount = double.tryParse(_fee) ?? 0;
     final body = {
       'transactions': [split],
+      if (widget.group == null && _type != 'deposit' && feeAmount > 0) 'fee': {'amount': _fee, 'included': _feeIncluded},
     };
     setState(() => _saving = true);
     try {
@@ -171,6 +180,70 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       }
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _receiptField(Palette palette) => _Field(
+    label: 'Receipt',
+    value: _receipt == null ? null : 'Photo added',
+    placeholder: 'Add a photo',
+    optional: true,
+    leading: Icon(
+      _receipt == null ? LucideIcons.camera : LucideIcons.circleCheck,
+      size: 20,
+      color: _receipt == null ? palette.muted : palette.positive,
+    ),
+    onTap: () async {
+      final photo = await pickReceipt(context);
+      if (photo != null) setState(() => _receipt = photo.path);
+    },
+    onClear: _receipt == null ? null : () => setState(() => _receipt = null),
+  );
+
+  Widget _moreField(Palette palette, String currency) {
+    final feeAmount = double.tryParse(_fee) ?? 0;
+    final tagCount = _tags.split(',').where((tag) => tag.trim().isNotEmpty).length;
+    final parts = [
+      if (feeAmount > 0 && widget.group == null && _type != 'deposit') 'Fee ${formatMoney(_fee, currency)}',
+      if (_budgetId != null) 'Budget',
+      if (tagCount > 0) '$tagCount ${tagCount == 1 ? 'tag' : 'tags'}',
+      if (_notes.isNotEmpty) 'Notes',
+    ];
+    return _Field(
+      label: 'More',
+      value: parts.isEmpty ? null : parts.join(', '),
+      placeholder: widget.group == null && _type != 'deposit' ? 'Fee, tags, notes' : 'Tags, notes',
+      optional: true,
+      leading: Icon(LucideIcons.slidersHorizontal, size: 20, color: palette.muted),
+      onTap: _openDetails,
+    );
+  }
+
+  Future<void> _openDetails() async {
+    final ledger = ref.read(currentLedgerProvider);
+    final result = await showAppSheet<({String? budget, String tags, String notes, String fee, bool feeIncluded})>(
+      context,
+      title: 'Details',
+      builder: (_) => _DetailsSheet(
+        type: _type,
+        budget: _budgetId,
+        tags: _tags,
+        notes: _notes,
+        allowFee: widget.group == null && _type != 'deposit',
+        fee: _fee,
+        feeIncluded: _feeIncluded,
+        amount: _amount,
+        currency: ledger.currency.code,
+      ),
+    );
+    if (result != null) {
+      setState(() {
+        _budgetId = result.budget;
+        _tags = result.tags;
+        _notes = result.notes;
+        _fee = result.fee;
+        _feeIncluded = result.feeIncluded;
+      });
     }
   }
 
@@ -208,197 +281,228 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
         child: GestureDetector(
           behavior: HitTestBehavior.translucent,
           onTap: () => FocusScope.of(context).unfocus(),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Segmented<String>(
-                  options: _types,
-                  value: _type,
-                  colors: {'withdrawal': palette.negative, 'deposit': palette.positive, 'transfer': palette.primary},
-                  onChanged: (type) => setState(() {
-                    final own = (_pickedAccount ? null : ref.read(currentLedgerProvider).defaultAccountFor(type)) ?? _ownAccountId;
-                    _type = type;
-                    if (type == 'deposit') _toId = own;
-                    if (type == 'withdrawal') _fromId = own;
-                  }),
-                ),
-              ),
-              Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: SizedBox(
+                height: math.max(constraints.maxHeight, _minContentHeight),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 120),
-                        child: BigAmount(
-                          _amount.isEmpty ? '0' : _amount,
-                          ledger.currency.code,
-                          key: ValueKey(_amount),
-                          size: 50,
-                          color: _amount.isEmpty ? palette.subtle : typeColor,
-                          decimals: ledger.currency.decimals,
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Segmented<String>(
+                        options: _types,
+                        value: _type,
+                        colors: {'withdrawal': palette.negative, 'deposit': palette.positive, 'transfer': palette.primary},
+                        onChanged: (type) => setState(() {
+                          final own = (_pickedAccount ? null : ref.read(currentLedgerProvider).defaultAccountFor(type)) ?? _ownAccountId;
+                          _type = type;
+                          if (type == 'deposit') _toId = own;
+                          if (type == 'withdrawal') _fromId = own;
+                        }),
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 120),
+                              child: BigAmount(
+                                _amount.isEmpty ? '0' : _amount,
+                                ledger.currency.code,
+                                key: ValueKey(_amount),
+                                size: 50,
+                                color: _amount.isEmpty ? palette.subtle : typeColor,
+                                decimals: ledger.currency.decimals,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 40),
+                            child: TextField(
+                              controller: _title,
+                              textAlign: TextAlign.center,
+                              textCapitalization: TextCapitalization.sentences,
+                              textInputAction: TextInputAction.done,
+                              onChanged: (_) => setState(() {}),
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                              decoration: const InputDecoration(hintText: 'Add title, e.g. Rickshaw'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _Field(
+                                  label: switch (_type) {
+                                    'deposit' => 'Paid into',
+                                    'transfer' => 'From',
+                                    _ => 'Paid from',
+                                  },
+                                  value: find(_type == 'transfer' ? _fromId : _ownAccountId)?.name,
+                                  placeholder: 'Choose account',
+                                  leading: Icon(LucideIcons.wallet, size: 20, color: palette.muted),
+                                  onTap: () async {
+                                    final id = await pickAccount(
+                                      context,
+                                      accounts,
+                                      selected: _type == 'transfer' ? _fromId : _ownAccountId,
+                                      title: _type == 'deposit' ? 'Paid into' : (_type == 'transfer' ? 'Transfer from' : 'Paid from'),
+                                    );
+                                    if (id != null) _type == 'transfer' ? setState(() => _fromId = id) : _setOwnAccount(id);
+                                  },
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                child: Icon(
+                                  _type == 'deposit' ? LucideIcons.arrowLeft : LucideIcons.arrowRight,
+                                  size: 18,
+                                  color: palette.subtle,
+                                ),
+                              ),
+                              Expanded(
+                                child: _type == 'transfer'
+                                    ? _Field(
+                                        label: 'To',
+                                        value: find(_toId)?.name,
+                                        placeholder: 'Choose account',
+                                        leading: Icon(LucideIcons.landmark, size: 20, color: palette.muted),
+                                        onTap: () async {
+                                          final id = await pickAccount(context, accounts, selected: _toId, title: 'Transfer to');
+                                          if (id != null) setState(() => _toId = id);
+                                        },
+                                      )
+                                    : _Field(
+                                        label: _type == 'deposit' ? 'Received from' : 'Paid to',
+                                        value: _payee.isEmpty ? null : _payee,
+                                        placeholder: 'Same as title',
+                                        optional: true,
+                                        leading: Icon(
+                                          _type == 'deposit' ? LucideIcons.briefcase : LucideIcons.store,
+                                          size: 20,
+                                          color: palette.muted,
+                                        ),
+                                        onTap: () async {
+                                          final value = await showAppSheet<String>(
+                                            context,
+                                            title: _type == 'deposit' ? 'Who paid you?' : 'Who did you pay?',
+                                            builder: (_) => _PayeeSheet(type: _type, initial: _payee),
+                                          );
+                                          if (value != null) setState(() => _payee = value);
+                                        },
+                                      ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              if (_type != 'transfer') ...[
+                                Expanded(
+                                  child: _Field(
+                                    label: 'Category',
+                                    value: _category?.name,
+                                    placeholder: 'Choose category',
+                                    leading: _category == null
+                                        ? Icon(LucideIcons.layoutGrid, size: 20, color: palette.muted)
+                                        : CategoryIcon(icon: _category!.icon, color: _category!.color, size: 28),
+                                    onTap: () async {
+                                      final picked = await pickCategory(context, selected: _category);
+                                      if (picked != null) setState(() => _category = picked);
+                                    },
+                                    onClear: _category == null ? null : () => setState(() => _category = null),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                              Expanded(
+                                child: _Field(
+                                  label: 'Date',
+                                  value: formatDay(_date),
+                                  leading: Icon(LucideIcons.calendar, size: 20, color: palette.muted),
+                                  onTap: () async {
+                                    final picked = await showDatePicker(
+                                      context: context,
+                                      initialDate: _date,
+                                      firstDate: DateTime(2000),
+                                      lastDate: DateTime(2100),
+                                    );
+                                    if (picked != null) setState(() => _date = picked);
+                                  },
+                                ),
+                              ),
+                              if (_type == 'transfer' && widget.group == null) ...[
+                                const SizedBox(width: 8),
+                                Expanded(child: _receiptField(palette)),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              if (_type != 'transfer' && widget.group == null) ...[
+                                Expanded(child: _receiptField(palette)),
+                                const SizedBox(width: 8),
+                              ],
+                              Expanded(child: _moreField(palette, ledger.currency.code)),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (picks.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      QuickPicks(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        items: [
+                          for (final pick in picks)
+                            (
+                              label: pick.description,
+                              hint: formatMoney(pick.amount, pick.currency.code),
+                              active: false,
+                              leading: pick.category == null
+                                  ? null
+                                  : CategoryIcon(icon: pick.category!.icon, color: pick.category!.color, size: 26),
+                            ),
+                        ],
+                        onPick: (index) => _applyPick(picks[index]),
+                      ),
+                    ],
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+                      child: AmountKeypad(
+                        onKey: (key) => setState(() => _amount = applyKey(_amount, key, decimals: ledger.currency.decimals)),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: _saving ? () {} : _save,
+                          child: _saving
+                              ? const SizedBox.square(
+                                  dimension: 20,
+                                  child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                                )
+                              : Text(widget.group == null ? 'Save ${_types[_type]!.toLowerCase()}' : 'Save changes'),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 40),
-                      child: TextField(
-                        controller: _title,
-                        textAlign: TextAlign.center,
-                        textCapitalization: TextCapitalization.sentences,
-                        textInputAction: TextInputAction.done,
-                        onChanged: (_) => setState(() {}),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-                        decoration: const InputDecoration(hintText: 'Add title, e.g. Rickshaw'),
-                      ),
-                    ),
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: GridView.count(
-                  crossAxisCount: 3,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 1.9,
-                  children: [
-                    if (_type != 'transfer')
-                      _Chip(
-                        leading: _category == null
-                            ? Icon(LucideIcons.layoutGrid, size: 20, color: palette.muted)
-                            : CategoryIcon(icon: _category!.icon, color: _category!.color, size: 26),
-                        label: _category?.name ?? 'Category',
-                        set: _category != null,
-                        onTap: () async {
-                          final picked = await pickCategory(context, selected: _category);
-                          if (picked != null) setState(() => _category = picked);
-                        },
-                      ),
-                    _Chip(
-                      leading: Icon(LucideIcons.wallet, size: 20, color: palette.muted),
-                      label: _type == 'transfer' ? (find(_fromId)?.name ?? 'From') : (find(_ownAccountId)?.name ?? 'Account'),
-                      set: true,
-                      onTap: () async {
-                        final id = await pickAccount(
-                          context,
-                          accounts,
-                          selected: _type == 'transfer' ? _fromId : _ownAccountId,
-                          title: _type == 'deposit' ? 'Paid into' : 'Paid from',
-                        );
-                        if (id != null) _type == 'transfer' ? setState(() => _fromId = id) : _setOwnAccount(id);
-                      },
-                    ),
-                    if (_type == 'transfer')
-                      _Chip(
-                        leading: Icon(LucideIcons.arrowRight, size: 20, color: palette.muted),
-                        label: find(_toId)?.name ?? 'To',
-                        set: _toId != null,
-                        onTap: () async {
-                          final id = await pickAccount(context, accounts, selected: _toId, title: 'Transfer to');
-                          if (id != null) setState(() => _toId = id);
-                        },
-                      )
-                    else
-                      _Chip(
-                        leading: Icon(_type == 'deposit' ? LucideIcons.briefcase : LucideIcons.store, size: 20, color: palette.muted),
-                        label: _payee.isEmpty ? (_type == 'deposit' ? 'Payer' : 'Payee') : _payee,
-                        set: _payee.isNotEmpty,
-                        onTap: () async {
-                          final value = await showAppSheet<String>(
-                            context,
-                            title: _type == 'deposit' ? 'Who paid you?' : 'Who did you pay?',
-                            builder: (_) => _PayeeSheet(type: _type, initial: _payee),
-                          );
-                          if (value != null) setState(() => _payee = value);
-                        },
-                      ),
-                    _Chip(
-                      leading: Icon(LucideIcons.calendar, size: 20, color: palette.muted),
-                      label: formatDay(_date),
-                      set: true,
-                      onTap: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: _date,
-                          firstDate: DateTime(2000),
-                          lastDate: DateTime(2100),
-                        );
-                        if (picked != null) setState(() => _date = picked);
-                      },
-                    ),
-                    if (widget.group == null)
-                      _Chip(
-                        leading: Icon(_receipt == null ? LucideIcons.camera : LucideIcons.circleCheck, size: 20, color: palette.muted),
-                        label: _receipt == null ? 'Receipt' : 'Receipt added',
-                        set: _receipt != null,
-                        onTap: () async {
-                          final photo = await pickReceipt(context);
-                          if (photo != null) setState(() => _receipt = photo.path);
-                        },
-                      ),
-                    _Chip(
-                      leading: Icon(LucideIcons.slidersHorizontal, size: 20, color: palette.muted),
-                      label: 'More',
-                      set: _budgetId != null || _tags.isNotEmpty || _notes.isNotEmpty,
-                      onTap: () async {
-                        final result = await showAppSheet<({String? budget, String tags, String notes})>(
-                          context,
-                          title: 'Details',
-                          builder: (_) => _DetailsSheet(type: _type, budget: _budgetId, tags: _tags, notes: _notes),
-                        );
-                        if (result != null) {
-                          setState(() {
-                            _budgetId = result.budget;
-                            _tags = result.tags;
-                            _notes = result.notes;
-                          });
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              if (picks.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                QuickPicks(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  items: [
-                    for (final pick in picks)
-                      (
-                        label: pick.description,
-                        hint: formatMoney(pick.amount, pick.currency.code),
-                        active: false,
-                        leading: pick.category == null
-                            ? null
-                            : CategoryIcon(icon: pick.category!.icon, color: pick.category!.color, size: 26),
-                      ),
-                  ],
-                  onPick: (index) => _applyPick(picks[index]),
-                ),
-              ],
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
-                child: AmountKeypad(onKey: (key) => setState(() => _amount = applyKey(_amount, key, decimals: ledger.currency.decimals))),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: _saving ? () {} : _save,
-                    child: _saving
-                        ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
-                        : Text(widget.group == null ? 'Save ${_types[_type]!.toLowerCase()}' : 'Save changes'),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -406,42 +510,85 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
   }
 }
 
-/// One option tile in the grid under the amount: an icon over a label, tinted once it has a value.
-class _Chip extends StatelessWidget {
-  const _Chip({required this.leading, required this.label, required this.set, required this.onTap});
+/// One labelled field under the amount. The small caption says what it is, and the value (or a hint) says what it holds.
+/// Filled fields are tinted, empty ones are outlined, and optional ones say so in their hint.
+class _Field extends StatelessWidget {
+  const _Field({
+    required this.label,
+    required this.leading,
+    required this.onTap,
+    this.value,
+    this.placeholder = 'Choose',
+    this.optional = false,
+    this.onClear,
+  });
 
-  final Widget leading;
   final String label;
-  final bool set;
+  final String? value;
+  final String placeholder;
+  final bool optional;
+  final Widget leading;
   final VoidCallback onTap;
+  final VoidCallback? onClear;
 
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    return Material(
-      color: set ? palette.primaryTint : palette.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SizedBox(height: 26, child: Center(child: leading)),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: set ? FontWeight.w600 : FontWeight.w500,
-                  color: set ? palette.foreground : palette.muted,
+    final filled = value != null;
+    return Semantics(
+      button: true,
+      label: '$label, ${filled ? value : placeholder}',
+      excludeSemantics: true,
+      child: Material(
+        color: filled ? palette.primaryTint : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: filled ? Colors.transparent : (optional ? palette.border : palette.subtle)),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 7, 6, 7),
+            child: Row(
+              children: [
+                SizedBox(width: 28, height: 28, child: Center(child: leading)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 1,
+                        style: TextStyle(fontSize: 11.5, color: palette.muted, fontWeight: FontWeight.w500),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        filled ? value! : placeholder,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: filled ? FontWeight.w700 : FontWeight.w500,
+                          color: filled ? palette.foreground : palette.subtle,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                if (filled && onClear != null)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onClear,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(LucideIcons.x, size: 16, color: palette.muted),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -564,12 +711,27 @@ class _PayeeSheetState extends ConsumerState<_PayeeSheet> {
 }
 
 class _DetailsSheet extends ConsumerStatefulWidget {
-  const _DetailsSheet({required this.type, required this.budget, required this.tags, required this.notes});
+  const _DetailsSheet({
+    required this.type,
+    required this.budget,
+    required this.tags,
+    required this.notes,
+    required this.allowFee,
+    required this.fee,
+    required this.feeIncluded,
+    required this.amount,
+    required this.currency,
+  });
 
   final String type;
   final String? budget;
   final String tags;
   final String notes;
+  final bool allowFee;
+  final String fee;
+  final bool feeIncluded;
+  final String amount;
+  final String currency;
 
   @override
   ConsumerState<_DetailsSheet> createState() => _DetailsSheetState();
@@ -579,9 +741,12 @@ class _DetailsSheetState extends ConsumerState<_DetailsSheet> {
   late String? _budget = widget.budget;
   late final _tags = TextEditingController(text: widget.tags);
   late final _notes = TextEditingController(text: widget.notes);
+  late final _fee = TextEditingController(text: widget.fee);
+  late bool _feeIncluded = widget.feeIncluded;
 
   @override
   void dispose() {
+    _fee.dispose();
     _tags.dispose();
     _notes.dispose();
     super.dispose();
@@ -589,7 +754,11 @@ class _DetailsSheetState extends ConsumerState<_DetailsSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = Palette.of(context);
     final budgets = widget.type == 'withdrawal' ? ref.watch(budgetsProvider).value ?? const <Budget>[] : const <Budget>[];
+    final amount = double.tryParse(widget.amount) ?? 0;
+    final fee = double.tryParse(_fee.text.trim()) ?? 0;
+    final feeFits = fee > 0 && amount > 0 && !(_feeIncluded && fee >= amount);
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
       child: Column(
@@ -601,6 +770,33 @@ class _DetailsSheetState extends ConsumerState<_DetailsSheet> {
               items: [for (final budget in budgets) (label: budget.name, hint: null, active: _budget == budget.id, leading: null)],
               onPick: (index) => setState(() => _budget = _budget == budgets[index].id ? null : budgets[index].id),
             ),
+            const SizedBox(height: 16),
+          ],
+          if (widget.allowFee) ...[
+            const FieldLabel('Fee'),
+            TextField(
+              controller: _fee,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(hintText: 'Bank or card charge, optional', suffixText: widget.currency),
+            ),
+            if (fee > 0) ...[
+              const SizedBox(height: 10),
+              Segmented<bool>(
+                options: const {false: 'On top of the amount', true: 'Included in it'},
+                value: _feeIncluded,
+                onChanged: (included) => setState(() => _feeIncluded = included),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                !feeFits
+                    ? (_feeIncluded && fee >= amount && amount > 0 ? 'The fee must be less than the amount.' : 'Enter the amount first.')
+                    : _feeIncluded
+                    ? 'You are charged ${formatMoney('$amount', widget.currency)}. ${formatMoney('${amount - fee}', widget.currency)} goes through and ${formatMoney('$fee', widget.currency)} is saved as a fee.'
+                    : 'You are charged ${formatMoney('${amount + fee}', widget.currency)}. ${formatMoney('$amount', widget.currency)} goes through and ${formatMoney('$fee', widget.currency)} is saved as a fee.',
+                style: TextStyle(color: palette.muted, fontSize: 12.5, height: 1.4),
+              ),
+            ],
             const SizedBox(height: 16),
           ],
           const FieldLabel('Tags'),
@@ -618,7 +814,15 @@ class _DetailsSheetState extends ConsumerState<_DetailsSheet> {
           ),
           const SizedBox(height: 24),
           FilledButton(
-            onPressed: () => Navigator.pop(context, (budget: _budget, tags: _tags.text.trim(), notes: _notes.text.trim())),
+            onPressed: widget.allowFee && fee > 0 && !feeFits
+                ? null
+                : () => Navigator.pop(context, (
+                    budget: _budget,
+                    tags: _tags.text.trim(),
+                    notes: _notes.text.trim(),
+                    fee: widget.allowFee && fee > 0 ? _fee.text.trim() : '',
+                    feeIncluded: _feeIncluded,
+                  )),
             child: const Text('Done'),
           ),
         ],
