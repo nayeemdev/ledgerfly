@@ -18,23 +18,33 @@ import { tokensQuery } from '@/lib/api/queries'
 import { formatDate } from '@/lib/format'
 import { notifyError } from '@/lib/forms'
 
-type Scope = 'quick-entry' | '*'
+type Scope = 'quick-entry' | '*' | 'mcp' | 'mcp-read'
+
+const isMcp = (scope: Scope) => scope === 'mcp' || scope === 'mcp-read'
 
 export function TokenSettings() {
   const { t } = useTranslation()
   const locale = useLocale()
   const ledger = useLedger()
   const queryClient = useQueryClient()
-  const { data: tokens = [] } = useQuery(tokensQuery)
+  const { data } = useQuery(tokensQuery)
+  const tokens = data?.data ?? []
+  const mcpEnabled = data?.meta.mcp_enabled ?? false
   const [name, setName] = useState('')
   const [scope, setScope] = useState<Scope>('quick-entry')
-  const [created, setCreated] = useState<string | null>(null)
-  const scopeLabels: Record<Scope, string> = { 'quick-entry': t('Quick entry only'), '*': t('Full access') }
+  const [created, setCreated] = useState<{ token: string; scope: Scope } | null>(null)
+  const scopeLabels: Record<Scope, string> = {
+    'quick-entry': t('Quick entry only'),
+    '*': t('Full access'),
+    mcp: t('AI assistant'),
+    'mcp-read': t('AI assistant, read only'),
+  }
+  const scopes = (Object.keys(scopeLabels) as Scope[]).filter((value) => mcpEnabled || !isMcp(value))
 
   const create = useMutation({
     mutationFn: () => api.post<{ token: string }>('/tokens', { name, abilities: [scope] }),
     onSuccess: async ({ token }) => {
-      setCreated(token)
+      setCreated({ token, scope })
       setName('')
       await queryClient.invalidateQueries({ queryKey: tokensQuery.queryKey })
     },
@@ -56,6 +66,7 @@ export function TokenSettings() {
         </CardTitle>
         <CardDescription>
           {t('Tokens let widgets, shortcuts and scripts use your account. Quick entry tokens can only add transactions and read the summary.')}
+          {mcpEnabled && ` ${t('AI assistant tokens only work for connecting an AI app.')}`}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -73,11 +84,11 @@ export function TokenSettings() {
             <Input id="token-name" placeholder={t('e.g. iPhone widget')} value={name} onChange={(event) => setName(event.target.value)} />
           </Field>
           <Select value={scope} onValueChange={(value) => setScope(value as Scope)}>
-            <SelectTrigger className="sm:w-44">
+            <SelectTrigger className="sm:w-52">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {(Object.keys(scopeLabels) as Scope[]).map((value) => (
+              {scopes.map((value) => (
                 <SelectItem key={value} value={value}>
                   {scopeLabels[value]}
                 </SelectItem>
@@ -93,19 +104,27 @@ export function TokenSettings() {
           <div className="space-y-2 rounded-lg border p-4">
             <p className="text-sm font-medium">{t('Copy this token now. It is shown only once.')}</p>
             <InputGroup>
-              <InputGroupInput readOnly value={created} className="font-mono text-xs" />
+              <InputGroupInput readOnly value={created.token} className="font-mono text-xs" />
               <InputGroupAddon align="inline-end">
                 <InputGroupButton
                   aria-label={t('Copy')}
-                  onClick={() => navigator.clipboard.writeText(created).then(() => toast.success(t('Copied')))}
+                  onClick={() => navigator.clipboard.writeText(created.token).then(() => toast.success(t('Copied')))}
                 >
                   <CopyIcon />
                 </InputGroupButton>
               </InputGroupAddon>
             </InputGroup>
-            <p className="text-muted-foreground text-xs">
-              {t('API address')}: <code>{window.location.origin}</code> · {t('Ledger ID')}: <code>{ledger.id}</code>
-            </p>
+            {isMcp(created.scope) ? (
+              <div className="text-muted-foreground space-y-1 text-xs">
+                <p>{t('In your AI app, add an MCP server with this address and header:')}</p>
+                <code className="block break-all">{`${window.location.origin}/api/v1/mcp`}</code>
+                <code className="block break-all">{`Authorization: Bearer ${created.token}`}</code>
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-xs">
+                {t('API address')}: <code>{window.location.origin}</code> · {t('Ledger ID')}: <code>{ledger.id}</code>
+              </p>
+            )}
           </div>
         )}
 
@@ -121,7 +140,7 @@ export function TokenSettings() {
                       : t('Never used')}
                   </p>
                 </div>
-                <Badge variant="outline">{token.abilities.includes('*') ? scopeLabels['*'] : scopeLabels['quick-entry']}</Badge>
+                <Badge variant="outline">{scopeLabels[token.abilities.includes('*') ? '*' : token.abilities[0]]}</Badge>
                 <ConfirmDialog
                   trigger={
                     <Button variant="ghost" size="icon" aria-label={t('Revoke')}>

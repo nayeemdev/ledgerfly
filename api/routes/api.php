@@ -41,10 +41,17 @@ use App\Http\Controllers\TransactionLinkController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WebhookController;
 use App\Http\Controllers\ZakatController;
+use App\Http\Middleware\EnsureMcpIsEnabled;
+use App\Mcp\LedgerFlyServer;
 use Illuminate\Support\Facades\Route;
+use Laravel\Mcp\Facades\Mcp;
 
 Route::get('auth/config', AuthConfigController::class);
 Route::post('auth/tokens', [TokenController::class, 'store'])->middleware('throttle:login');
+
+Route::middleware([EnsureMcpIsEnabled::class, 'auth:sanctum', 'ability:mcp,mcp-read'])->group(function () {
+    Mcp::web('mcp', LedgerFlyServer::class);
+});
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::delete('auth/tokens/current', [TokenController::class, 'destroy']);

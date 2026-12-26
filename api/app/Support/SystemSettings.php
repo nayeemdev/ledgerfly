@@ -26,6 +26,7 @@ final class SystemSettings
     {
         return [
             'registration_enabled' => ['config' => 'ledgerfly.registration_enabled', 'rules' => ['boolean']],
+            'mcp_enabled' => ['config' => 'ledgerfly.mcp.enabled', 'rules' => ['boolean']],
             'invitation_expiry_days' => ['config' => 'ledgerfly.invitation_expiry_days', 'rules' => ['integer', 'between:1,90']],
             'exchange_rates_enabled' => ['config' => 'ledgerfly.exchange_rates.enabled', 'rules' => ['boolean']],
             'exchange_rates_url' => ['config' => 'ledgerfly.exchange_rates.url', 'rules' => ['url:http,https', 'max:255', 'regex:/\{base\}/']],

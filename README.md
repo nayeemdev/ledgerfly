@@ -62,6 +62,7 @@ plus a web app and native apps for Android and iOS.
 - Reports: income vs expenses, net worth, categories, tags, payees
 - Search with filters and saved searches
 - CSV and camt.053 import, JSON backup export, webhooks
+- Optional MCP server, so AI assistants can work with your ledgers
 
 **People and alerts**
 - Shared ledgers with owner, editor and viewer roles
@@ -95,6 +96,16 @@ docker compose exec api php artisan db:seed --force
 Create `APP_KEY` with `echo "base64:$(openssl rand -base64 32)"`. The app is served on `http://localhost:8000` (change with `APP_PORT`); put a reverse proxy such as Caddy in front for HTTPS.
 
 **The first account created on a new server becomes its admin.** Sign-ups, outgoing email, exchange rates, alert thresholds and upload limits are then set from the web app under Settings, System.
+
+## AI assistants
+
+LedgerFly has a built-in [MCP](https://modelcontextprotocol.io) server at `/api/v1/mcp`. It is off until the admin turns it on under Settings, System. Each person then creates an **AI assistant** token under Settings, Tokens, with full or read only access, and adds the server to their AI app. For example, in Claude Code:
+
+```bash
+claude mcp add --transport http ledgerfly https://ledgerfly.example.com/api/v1/mcp --header "Authorization: Bearer YOUR_TOKEN"
+```
+
+Assistants can do what the person can do in the web app and are bound by the same ledger roles. Managing tokens, members, invitations, webhooks, alert channels and system settings, and deleting a ledger, stay in the web app. Apps that only connect through OAuth are not supported.
 
 ## Mobile apps
 

@@ -174,7 +174,7 @@ export const invitationsQuery = (ledgerId: string) =>
 
 export const tokensQuery = queryOptions({
   queryKey: ['tokens'],
-  queryFn: () => api.get<Resource<PersonalAccessToken[]>>('/tokens').then((r) => r.data),
+  queryFn: () => api.get<Resource<PersonalAccessToken[]> & { meta: { mcp_enabled: boolean } }>('/tokens'),
 })
 
 export const budgetsQuery = (ledgerId: string, start: string, end: string) =>

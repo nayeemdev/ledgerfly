@@ -44,6 +44,7 @@
     <a href="#https">5. Add HTTPS</a>
     <a href="#admin">6. Create the admin account</a>
     <a href="#notifications">Notifications</a>
+    <a href="#assistants">AI assistants</a>
     <a href="#backups">Backups</a>
     <a href="#updates">Updates</a>
     <a href="#troubleshooting">Troubleshooting</a>
@@ -147,6 +148,7 @@ docker compose exec api php artisan db:seed --force</pre></div>
       <li>Whether new people can sign up, and how long invitations stay valid</li>
       <li>Outgoing email, with a test button</li>
       <li>Automatic exchange rates</li>
+      <li>Whether AI assistants can connect</li>
       <li>Bill reminder and budget warning thresholds</li>
       <li>The suggested ntfy server and the upload size limit</li>
     </ul>
@@ -163,6 +165,12 @@ docker compose exec api php artisan db:seed --force</pre></div>
     <ul>
       <li><strong>ntfy</strong> needs nothing on the server: each person picks a topic in the app and subscribes to it in the ntfy app.</li>
     </ul>
+
+    <h2 id="assistants">AI assistants</h2>
+    <p>AI apps that support <a href="https://modelcontextprotocol.io" rel="noopener">MCP</a> can look things up, record transactions and manage budgets, rules and more. This is off until the admin turns it on in Settings, System.</p>
+    <p>Each person then creates an <strong>AI assistant</strong> token under Settings, Tokens, with full or read only access, and adds the server to their app. In Claude Code, for example:</p>
+    <div class="code"><pre>claude mcp add --transport http ledgerfly https://money.example.com/api/v1/mcp --header "Authorization: Bearer YOUR_TOKEN"</pre></div>
+    <p>An assistant has the same role in a ledger as the person who made its token. What it looks up is sent to the AI service behind the app, so start with a read only token if you are unsure. Apps that only connect through OAuth are not supported.</p>
 
     <h2 id="backups">Backups</h2>
     <p>Back up the database and the uploaded files (receipts and attachments). From the <code>ledgerfly</code> folder:</p>
