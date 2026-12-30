@@ -9,7 +9,11 @@ import '../features/accounts/accounts_screen.dart';
 import '../features/analytics/analytics_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/session.dart';
+import '../features/account/account_screen.dart';
 import '../features/categories/categories.dart';
+import '../features/import/import_screen.dart';
+import '../features/integrations/integrations_screens.dart';
+import '../features/ledger/ledger_screen.dart';
 import '../features/recurring/recurring_screen.dart';
 import '../features/rules/rules_screen.dart';
 import '../features/tags/tags_screen.dart';
@@ -94,6 +98,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       pushed('/tags', (_) => const TagsScreen()),
       pushed('/recurring', (_) => const RecurringScreen()),
       pushed('/rules', (_) => const RulesScreen()),
+      pushed('/ledger', (_) => const LedgerScreen()),
+      pushed('/profile', (_) => const ProfileScreen()),
+      pushed('/exchange-rates', (_) => const ExchangeRatesScreen()),
+      pushed('/webhooks', (_) => const WebhooksScreen()),
+      pushed('/import', (_) => const ImportScreen()),
       pushed('/notifications', (_) => const NotificationsScreen()),
       pushed('/goals/:id', (state) => GoalScreen(goalId: state.pathParameters['id']!, color: state.extra as String? ?? 'sky')),
       StatefulShellRoute.indexedStack(

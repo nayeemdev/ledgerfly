@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -8,6 +9,7 @@ import '../../app/theme.dart';
 import '../../shared/category_style.dart';
 import '../../shared/format.dart';
 import '../../shared/widgets.dart';
+import 'transaction_selection.dart';
 
 /// Signed amount as seen from the ledger: money leaving is negative, money arriving positive.
 String signedAmount(Transaction transaction) => transaction.type == 'withdrawal' ? negate(transaction.amount) : transaction.amount;
@@ -42,18 +44,32 @@ Widget transactionIcon(Transaction transaction, {double size = 46}) {
   };
 }
 
-class TransactionTile extends StatelessWidget {
-  const TransactionTile(this.transaction, {super.key, this.showDate = true});
+class TransactionTile extends ConsumerWidget {
+  const TransactionTile(this.transaction, {super.key, this.showDate = true, this.selectable = false});
 
   final Transaction transaction;
   final bool showDate;
 
+  /// Lets a long press start picking transactions for a bulk change.
+  final bool selectable;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final palette = Palette.of(context);
-    return ListRow(
-      onTap: () => context.push('/transactions/${transaction.groupId}'),
-      leading: transactionIcon(transaction),
+    final selection = selectable ? ref.watch(selectedTransactionsProvider) : const <String>{};
+    final selecting = selection.isNotEmpty;
+    final selected = selection.contains(transaction.id);
+    final toggle = ref.read(selectedTransactionsProvider.notifier).toggle;
+
+    final row = ListRow(
+      onTap: selecting ? () => toggle(transaction.id) : () => context.push('/transactions/${transaction.groupId}'),
+      leading: selecting
+          ? SizedBox(
+              width: 46,
+              height: 46,
+              child: Icon(selected ? LucideIcons.circleCheck : LucideIcons.circle, size: 26, color: selected ? palette.primary : palette.subtle),
+            )
+          : transactionIcon(transaction),
       title: transaction.description,
       subtitle: transaction.category?.name ?? counterpartyOf(transaction),
       trailing: Column(
@@ -72,11 +88,18 @@ class TransactionTile extends StatelessWidget {
         ],
       ),
     );
+
+    if (!selectable) return row;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onLongPress: selecting ? null : () => toggle(transaction.id),
+      child: ColoredBox(color: selected ? palette.primaryTint : Colors.transparent, child: row),
+    );
   }
 }
 
 /// Transactions under a small heading per day.
-List<Widget> groupedByDay(BuildContext context, List<Transaction> transactions) {
+List<Widget> groupedByDay(BuildContext context, List<Transaction> transactions, {bool selectable = false}) {
   final days = <DateTime, List<Transaction>>{};
   for (final transaction in transactions) {
     days.putIfAbsent(transaction.date, () => []).add(transaction);
@@ -91,7 +114,7 @@ List<Widget> groupedByDay(BuildContext context, List<Transaction> transactions) 
           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.muted),
         ),
       ),
-      for (final transaction in items) TransactionTile(transaction, showDate: false),
+      for (final transaction in items) TransactionTile(transaction, showDate: false, selectable: selectable),
     ],
   ];
 }

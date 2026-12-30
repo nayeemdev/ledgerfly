@@ -11,6 +11,9 @@ const site = {
   repo: 'https://github.com/nayeemdev/ledgerfly',
   playStore: process.env.PLAY_STORE_URL || '',
   appStore: process.env.APP_STORE_URL || '',
+  demoUrl: (process.env.DEMO_URL || 'https://demofly.nayeemdev.com').replace(/\/$/, ''),
+  demoEmail: process.env.DEMO_EMAIL || 'demo@demofly.nayeemdev.com',
+  demoPassword: process.env.DEMO_PASSWORD || 'LedgerflyDemo2026',
   year: String(new Date().getFullYear()),
 };
 

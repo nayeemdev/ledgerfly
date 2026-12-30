@@ -453,3 +453,15 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .js [data-reveal] { opacity: 1; transform: none; }
 }
+
+.demo { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 56px; align-items: center; border-radius: 32px; background: var(--panel); padding: 56px; }
+.demo > * { min-width: 0; }
+.demo h2 { font-size: clamp(30px, 3.8vw, 44px); margin-top: 18px; }
+.demo h3 { font-size: 20px; }
+.demo p { color: var(--muted); font-size: 17px; margin-top: 14px; max-width: 520px; }
+.demo .code { margin-top: 22px; max-width: 520px; }
+.demo .code pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.demo .actions { justify-content: flex-start; margin-top: 24px; }
+.demo .demo-note { font-size: 14px; margin-top: 16px; }
+@media (max-width: 960px) { .demo { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 36px 26px; } }
+@media (max-width: 640px) { .demo { border-radius: 24px; padding: 28px 20px; } .demo .code pre { padding-top: 52px; font-size: 13px; } }

@@ -23,6 +23,7 @@ dependencies:
   path_provider: ^2.1.6
   flutter_local_notifications: ^22.3.3
   workmanager: ^0.10.10
+  file_picker: ^13.6.3
 
 dev_dependencies:
   flutter_test:

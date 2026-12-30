@@ -937,6 +937,13 @@ void showToast(BuildContext context, String message) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 }
 
+/// A toast with one action, such as Undo. Takes the messenger so it can outlive the screen that raised it.
+void showActionToast(ScaffoldMessengerState messenger, String message, {required String action, required VoidCallback onAction}) {
+  messenger.showSnackBar(
+    SnackBar(content: Text(message), duration: const Duration(seconds: 8), action: SnackBarAction(label: action, onPressed: onAction)),
+  );
+}
+
 /// Axis label for a report bucket starting on [date].
 String bucketLabel(DateTime date, String interval) => switch (interval) {
   'day' => DateFormat('d').format(date),
