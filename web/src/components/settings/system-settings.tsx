@@ -10,7 +10,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { api } from '@/lib/api/client'
-import { systemSettingsQuery } from '@/lib/api/queries'
+import { systemSettingsQuery, tokensQuery } from '@/lib/api/queries'
 import type { SystemSettings as Values } from '@/lib/api/types'
 import { notifyError } from '@/lib/forms'
 
@@ -49,6 +49,21 @@ export function SystemSettings() {
               onChange={(value) => set({ invitation_expiry_days: value })}
             />
           </FieldGroup>
+        )}
+      />
+      <Section
+        title={t('AI assistants')}
+        description={t('Lets AI apps that support MCP, such as Claude or Cursor, work with ledgers.')}
+        initial={data}
+        keys={['mcp_enabled']}
+        render={(draft, set) => (
+          <Toggle
+            id="mcp"
+            checked={draft.mcp_enabled}
+            onChange={(value) => set({ mcp_enabled: value })}
+            label={t('Allow AI assistants to connect')}
+            description={t('Each person connects with their own token from the Tokens tab, and what they look up is sent to the AI service they use. Turning this off disconnects every assistant.')}
+          />
         )}
       />
       <Section
@@ -190,6 +205,7 @@ function Section({ title, description, initial, keys, extraAction, render }: Sec
     },
     onSuccess: (response) => {
       queryClient.setQueryData(systemSettingsQuery.queryKey, response.data)
+      void queryClient.invalidateQueries({ queryKey: tokensQuery.queryKey })
       setDraft((current) => ({ ...current, mail_password: response.data.mail_password }))
       toast.success(t('{{section}} saved', { section: title }))
     },

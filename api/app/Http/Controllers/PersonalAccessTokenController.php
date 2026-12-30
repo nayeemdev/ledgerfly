@@ -19,7 +19,7 @@ class PersonalAccessTokenController extends Controller
     {
         return PersonalAccessTokenResource::collection(
             $user->tokens()->latest()->get(),
-        );
+        )->additional(['meta' => ['mcp_enabled' => config()->boolean('ledgerfly.mcp.enabled')]]);
     }
 
     public function store(Request $request, #[CurrentUser] User $user): JsonResponse

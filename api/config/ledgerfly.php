@@ -6,6 +6,11 @@ return [
 
     'invitation_expiry_days' => (int) env('INVITATION_EXPIRY_DAYS', 7),
 
+    // Lets AI clients work with ledgers over the Model Context Protocol, using a token with an MCP ability.
+    'mcp' => [
+        'enabled' => (bool) env('MCP_ENABLED', false),
+    ],
+
     'attachments' => [
         'disk' => env('ATTACHMENTS_DISK', 'local'),
         'max_size_kb' => (int) env('ATTACHMENTS_MAX_SIZE_KB', 20480),

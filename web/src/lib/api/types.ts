@@ -160,7 +160,7 @@ export type Attachment = {
 export type PersonalAccessToken = {
   id: string
   name: string
-  abilities: string[]
+  abilities: Array<'*' | 'quick-entry' | 'mcp' | 'mcp-read'>
   last_used_at: string | null
   created_at: string
 }
@@ -438,6 +438,7 @@ export type AppNotification = {
 
 export type SystemSettings = {
   registration_enabled: boolean
+  mcp_enabled: boolean
   invitation_expiry_days: number
   exchange_rates_enabled: boolean
   exchange_rates_url: string
