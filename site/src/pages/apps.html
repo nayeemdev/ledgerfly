@@ -94,6 +94,7 @@
     <a href="#android">Android</a>
     <a href="#ios">iPhone and iPad</a>
     <a href="#connect">Connect to your server</a>
+    <a href="#demo-app">Try it with the demo</a>
     <a href="#alerts">Phone alerts</a>
   </nav>
   <article class="prose">
@@ -118,6 +119,13 @@ flutter build apk --release</pre></div>
 
     <h2 id="connect">Connect to your server</h2>
     <p>On the sign in screen, tap <strong>Change</strong> next to the server address and enter your LedgerFly address, for example <code>https://money.example.com</code>. Then sign in with the same email and password as the web app. Two-factor codes and recovery codes work too.</p>
+
+    <h2 id="demo-app">Try it with the demo</h2>
+    <p>No server of your own yet? Point the app at the live demo to see everything working. On the sign in screen, tap <strong>Change</strong> next to the server address and use:</p>
+    <div class="code"><pre>Server    {{demoUrl}}
+Email     {{demoEmail}}
+Password  {{demoPassword}}</pre></div>
+    <p class="note">The demo is shared and resets every night, so do not enter real data. You can also <a href="{{demoUrl}}" rel="noopener">open it in your browser</a> first.</p>
 
     <h2 id="alerts">Phone alerts</h2>
     <ul>
