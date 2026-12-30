@@ -193,6 +193,7 @@ it('covers every endpoint that is not left out on purpose', function () {
     $leftOut = [
         // Signing in and account security
         'GET auth/config', 'POST auth/tokens', 'DELETE auth/tokens/current', 'GET tokens', 'POST tokens', 'DELETE tokens/{token}',
+        'PATCH user/profile', 'PUT user/password',
         // Who has access to what
         'GET admin/settings', 'PATCH admin/settings', 'POST admin/settings/test-mail',
         'GET invitations/{token}', 'POST invitations/{token}/accept',
