@@ -22,3 +22,14 @@ it('seeds the demo ledger on any day of the month', function (string $today) {
     'a 31st after a 30 day month' => '2026-05-31',
     'the 1st' => '2027-01-01',
 ]);
+
+it('makes the demo owner an administrator unless the demo is locked down', function (bool $admin) {
+    config(['ledgerfly.demo.admin' => $admin]);
+
+    $this->seed(DemoSeeder::class);
+
+    expect(User::query()->where('is_admin', true)->count())->toBe($admin ? 1 : 0);
+})->with([
+    'locked down' => false,
+    'open for local use' => true,
+]);

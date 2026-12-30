@@ -88,7 +88,7 @@ class DemoSeeder extends Seeder
     {
         $email = config()->string('ledgerfly.demo.email');
 
-        $this->owner = User::create(['name' => 'Nathan Drake', 'email' => $email, 'password' => $password, 'is_admin' => User::query()->doesntExist()]);
+        $this->owner = User::create(['name' => 'Nathan Drake', 'email' => $email, 'password' => $password, 'is_admin' => config()->boolean('ledgerfly.demo.admin') && User::query()->doesntExist()]);
         $partner = User::create(['name' => 'Elena Fisher', 'email' => 'elena@'.Str::after($email, '@'), 'password' => $password]);
 
         $currency = Currency::findByCode(config()->string('ledgerfly.demo.currency')) ?? Currency::findByCode('USD');

@@ -46,6 +46,13 @@ it('does not exist until the admin turns it on', function () {
     $this->getJson('/api/v1/mcp')->assertNotFound();
 });
 
+it('does not even ask for a token while it is off', function () {
+    SystemSettings::save(['mcp_enabled' => false]);
+
+    $this->postJson('/api/v1/mcp')->assertNotFound();
+    $this->withToken('not-a-real-token')->postJson('/api/v1/mcp')->assertNotFound();
+});
+
 it('only accepts tokens made for it', function () {
     $this->postJson('/api/v1/mcp')->assertUnauthorized();
     mcp($this->user, 'tools/list', ability: 'quick-entry')->assertForbidden();
