@@ -101,7 +101,7 @@ class DemoSeeder extends Seeder
     {
         $primary = $this->ledger->primary_currency_id;
         $euro = Currency::findByCode('EUR')?->id;
-        $start = CarbonImmutable::today()->subYear()->startOfMonth();
+        $start = CarbonImmutable::today()->subYearNoOverflow()->startOfMonth();
 
         $definitions = [
             'checking' => ['Everyday Checking', AccountType::Asset, ['asset_role' => 'default', 'low_balance_threshold' => $this->money('500')], '3200', $primary],
@@ -129,7 +129,7 @@ class DemoSeeder extends Seeder
                 ExchangeRate::create([
                     'from_currency_id' => $primary,
                     'to_currency_id' => $euro,
-                    'date' => CarbonImmutable::today()->subMonths($month)->startOfMonth()->toDateString(),
+                    'date' => CarbonImmutable::today()->subMonthsNoOverflow($month)->startOfMonth()->toDateString(),
                     'rate' => number_format((0.9 + mt_rand(-30, 30) / 1000) / (float) $this->scale, 6, '.', ''),
                 ]);
             }
@@ -151,12 +151,12 @@ class DemoSeeder extends Seeder
             ]);
 
             for ($month = 11; $month >= 0; $month--) {
-                $this->autoBudget->handle($budget, $today->subMonths($month));
+                $this->autoBudget->handle($budget, $today->subMonthsNoOverflow($month));
             }
         }
 
         for ($month = 11; $month >= 0; $month--) {
-            $date = $today->subMonths($month);
+            $date = $today->subMonthsNoOverflow($month);
             $this->ledger->availableBudgets()->create([
                 'currency_id' => $primary,
                 'start_date' => $date->startOfMonth()->toDateString(),
@@ -180,7 +180,7 @@ class DemoSeeder extends Seeder
                 'currency_id' => $primary,
                 'amount_min' => $this->money($min),
                 'amount_max' => $this->money($max),
-                'date' => $today->subYear()->startOfMonth()->setDay($day)->toDateString(),
+                'date' => $today->subYearNoOverflow()->startOfMonth()->setDay($day)->toDateString(),
                 'repeat_freq' => $frequency,
                 'object_group_id' => $this->ledger->objectGroups()->firstOrCreate(['title' => $group])->id,
             ]);
@@ -188,13 +188,13 @@ class DemoSeeder extends Seeder
 
         $holiday = $this->ledger->piggyBanks()->create([
             'name' => 'Summer holiday', 'currency_id' => $primary, 'target_amount' => $this->money('2500'),
-            'target_date' => $today->addMonths(5)->toDateString(),
+            'target_date' => $today->addMonthsNoOverflow(5)->toDateString(),
         ]);
         $laptop = $this->ledger->piggyBanks()->create(['name' => 'New laptop', 'currency_id' => $primary, 'target_amount' => $this->money('1600')]);
 
         foreach ([[$holiday, $this->money('1150')], [$laptop, $this->money('640')]] as [$piggyBank, $saved]) {
             $piggyBank->accounts()->attach($this->accounts['savings']->id, ['current_amount' => $saved]);
-            $piggyBank->events()->create(['account_id' => $this->accounts['savings']->id, 'amount' => $saved, 'date' => $today->subMonths(2)->toDateString()]);
+            $piggyBank->events()->create(['account_id' => $this->accounts['savings']->id, 'amount' => $saved, 'date' => $today->subMonthsNoOverflow(2)->toDateString()]);
         }
     }
 
@@ -209,7 +209,7 @@ class DemoSeeder extends Seeder
         }
         $today = CarbonImmutable::today();
 
-        for ($date = $today->subYear()->startOfMonth(); $date->lessThanOrEqualTo($today); $date = $date->addDay()) {
+        for ($date = $today->subYearNoOverflow()->startOfMonth(); $date->lessThanOrEqualTo($today); $date = $date->addDay()) {
             if ($date->day === 1) {
                 $this->deposit($date, 'Salary', (string) (4100 + mt_rand(0, 4) * 50), 'Acme Corp', 'Salary', 'checking');
                 $this->spend($date, 'Rent', '950', 'Landlord', 'Housing', 'checking', bill: $bills['Rent']->id);
@@ -289,7 +289,7 @@ class DemoSeeder extends Seeder
             }
         }
 
-        $trip = $today->subMonths(4)->startOfMonth()->addDays(9);
+        $trip = $today->subMonthsNoOverflow(4)->startOfMonth()->addDays(9);
         $this->spend($trip, 'Museum tickets', '32', 'City Museum', 'Travel', 'euro', ['trip']);
         $this->spend($trip->addDay(), 'Dinner in Lisbon', '58', 'Tasca do Bairro', 'Travel', 'euro', ['trip']);
 
@@ -303,11 +303,11 @@ class DemoSeeder extends Seeder
         ], applyRules: false, notify: false);
 
         $this->save([
-            'type' => 'withdrawal', 'date' => $today->subMonths(2)->toDateString(), 'description' => 'Lent to Sam for rent',
+            'type' => 'withdrawal', 'date' => $today->subMonthsNoOverflow(2)->toDateString(), 'description' => 'Lent to Sam for rent',
             'amount' => $this->money('300'), 'source_id' => $this->accounts['checking']->id, 'destination_id' => $this->accounts['lent']->id,
         ]);
         $this->save([
-            'type' => 'deposit', 'date' => $today->subMonth()->toDateString(), 'description' => 'Sam paid back part',
+            'type' => 'deposit', 'date' => $today->subMonthNoOverflow()->toDateString(), 'description' => 'Sam paid back part',
             'amount' => $this->money('100'), 'source_id' => $this->accounts['lent']->id, 'destination_id' => $this->accounts['checking']->id,
         ]);
 
@@ -334,17 +334,17 @@ class DemoSeeder extends Seeder
         };
 
         $invest('Northwind Traders', InvestmentKind::Stock, ['symbol' => 'NWT'], [
-            ['type' => 'buy', 'date' => $today->subMonths(11)->toDateString(), 'amount' => $this->money('2080'), 'units' => '40', 'account_id' => $this->accounts['savings']->id],
-            ['type' => 'buy', 'date' => $today->subMonths(5)->toDateString(), 'amount' => $this->money('1160'), 'units' => '20', 'account_id' => $this->accounts['savings']->id],
-            ['type' => 'income', 'date' => $today->subMonths(3)->toDateString(), 'amount' => $this->money('48'), 'account_id' => $this->accounts['checking']->id],
+            ['type' => 'buy', 'date' => $today->subMonthsNoOverflow(11)->toDateString(), 'amount' => $this->money('2080'), 'units' => '40', 'account_id' => $this->accounts['savings']->id],
+            ['type' => 'buy', 'date' => $today->subMonthsNoOverflow(5)->toDateString(), 'amount' => $this->money('1160'), 'units' => '20', 'account_id' => $this->accounts['savings']->id],
+            ['type' => 'income', 'date' => $today->subMonthsNoOverflow(3)->toDateString(), 'amount' => $this->money('48'), 'account_id' => $this->accounts['checking']->id],
             ['type' => 'valuation', 'date' => $today->subDays(3)->toDateString(), 'price' => $this->money('61.40')],
         ]);
 
-        $invest('Harbor Bank fixed deposit', InvestmentKind::Deposit, ['interest_rate' => '7.5', 'start_date' => $today->subMonths(8), 'maturity_date' => $today->subMonths(8)->addYear()], [
-            ['type' => 'buy', 'date' => $today->subMonths(8)->toDateString(), 'amount' => $this->money('5000')],
+        $invest('Harbor Bank fixed deposit', InvestmentKind::Deposit, ['interest_rate' => '7.5', 'start_date' => $today->subMonthsNoOverflow(8), 'maturity_date' => $today->subMonthsNoOverflow(8)->addYear()], [
+            ['type' => 'buy', 'date' => $today->subMonthsNoOverflow(8)->toDateString(), 'amount' => $this->money('5000')],
         ]);
 
-        $start = $today->subMonths(13)->startOfMonth();
+        $start = $today->subMonthsNoOverflow(13)->startOfMonth();
         $payouts = array_map(fn (int $quarter) => [
             'type' => 'income', 'date' => $start->addMonthsNoOverflow(3 * $quarter)->addDays(2)->toDateString(), 'amount' => $this->money('250'), 'account_id' => $this->accounts['checking']->id,
         ], range(1, 4));
@@ -356,13 +356,13 @@ class DemoSeeder extends Seeder
 
         $invest('Family Sanchayapatra', InvestmentKind::SavingsScheme, [
             'interest_rate' => '11.28', 'tax_rate' => '10', 'payout_frequency' => RepeatFrequency::Quarterly,
-            'start_date' => $today->subMonths(7)->startOfMonth(), 'maturity_date' => $today->subMonths(7)->startOfMonth()->addYears(3),
+            'start_date' => $today->subMonthsNoOverflow(7)->startOfMonth(), 'maturity_date' => $today->subMonthsNoOverflow(7)->startOfMonth()->addYears(3),
         ], [
-            ['type' => 'buy', 'date' => $today->subMonths(7)->startOfMonth()->toDateString(), 'amount' => $this->money('3000'), 'account_id' => $this->accounts['savings']->id],
-            ['type' => 'income', 'date' => $today->subMonths(4)->startOfMonth()->toDateString(), 'amount' => $this->money('76.14'), 'account_id' => $this->accounts['checking']->id],
+            ['type' => 'buy', 'date' => $today->subMonthsNoOverflow(7)->startOfMonth()->toDateString(), 'amount' => $this->money('3000'), 'account_id' => $this->accounts['savings']->id],
+            ['type' => 'income', 'date' => $today->subMonthsNoOverflow(4)->startOfMonth()->toDateString(), 'amount' => $this->money('76.14'), 'account_id' => $this->accounts['checking']->id],
         ]);
 
-        $dpsStart = $today->subMonths(5)->startOfMonth();
+        $dpsStart = $today->subMonthsNoOverflow(5)->startOfMonth();
         $invest('Harbor Bank DPS', InvestmentKind::SavingsScheme, [
             'interest_rate' => '8.5', 'start_date' => $dpsStart, 'maturity_date' => $dpsStart->addYears(5),
             'contribution_amount' => $this->money('50'), 'contribution_frequency' => RepeatFrequency::Monthly,
@@ -390,7 +390,7 @@ class DemoSeeder extends Seeder
             'created_by' => $this->owner->id,
             'type' => 'withdrawal',
             'title' => 'Gym membership',
-            'first_date' => CarbonImmutable::today()->subMonths(3)->startOfMonth()->addDays(4)->toDateString(),
+            'first_date' => CarbonImmutable::today()->subMonthsNoOverflow(3)->startOfMonth()->addDays(4)->toDateString(),
             'apply_rules' => false,
         ]);
         $recurrence->repetitions()->create(['type' => 'monthly', 'moment' => '5', 'skip' => 0, 'weekend' => 'after']);
