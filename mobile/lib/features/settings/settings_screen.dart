@@ -114,6 +114,13 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ),
               ListRow(
+                leading: const CategoryIcon(glyph: LucideIcons.users, color: 'teal', size: 40),
+                title: 'Ledger and members',
+                subtitle: 'Currency, defaults, invitations',
+                trailing: chevron,
+                onTap: () => context.push('/ledger'),
+              ),
+              ListRow(
                 leading: const CategoryIcon(glyph: LucideIcons.wallet, color: 'blue', size: 40),
                 title: 'Accounts',
                 trailing: chevron,
@@ -154,6 +161,18 @@ class SettingsScreen extends ConsumerWidget {
                 title: 'Investments',
                 trailing: chevron,
                 onTap: () => context.push('/investments'),
+              ),
+              ListRow(
+                leading: const CategoryIcon(glyph: LucideIcons.arrowLeftRight, color: 'teal', size: 40),
+                title: 'Exchange rates',
+                trailing: chevron,
+                onTap: () => context.push('/exchange-rates'),
+              ),
+              ListRow(
+                leading: const CategoryIcon(glyph: LucideIcons.webhook, color: 'indigo', size: 40),
+                title: 'Webhooks',
+                trailing: chevron,
+                onTap: () => context.push('/webhooks'),
               ),
               ListRow(
                 leading: const CategoryIcon(glyph: LucideIcons.handCoins, color: 'amber', size: 40),
@@ -217,6 +236,13 @@ class SettingsScreen extends ConsumerWidget {
           const _Heading('Security'),
           _Group(
             children: [
+              ListRow(
+                leading: const CategoryIcon(glyph: LucideIcons.userCog, color: 'sky', size: 40),
+                title: 'Profile and security',
+                subtitle: 'Name, email, password, API tokens',
+                trailing: chevron,
+                onTap: () => context.push('/profile'),
+              ),
               ListRow(
                 leading: const CategoryIcon(glyph: LucideIcons.scanFace, color: 'teal', size: 40),
                 title: 'Lock with Face ID',

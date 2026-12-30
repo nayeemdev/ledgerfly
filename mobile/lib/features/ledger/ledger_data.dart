@@ -82,6 +82,13 @@ final ruleOptionsProvider = FutureProvider.autoDispose<Map<String, bool>>((ref) 
   };
 });
 
+final invitationsProvider = FutureProvider.autoDispose<List<Invitation>>((ref) async {
+  final ledger = ref.watch(currentLedgerProvider);
+  if (ledger.role != 'owner') return const [];
+  final response = await ref.watch(apiProvider).get(ledgerPath(ledger, 'invitations'));
+  return _data(response, Invitation.fromJson);
+});
+
 final billsProvider = FutureProvider.autoDispose<List<Bill>>((ref) async {
   final ledger = ref.watch(currentLedgerProvider);
   final response = await ref.watch(apiProvider).get(ledgerPath(ledger, 'bills'), query: {'active': 1});
@@ -169,6 +176,10 @@ void refreshLedgerData(void Function(ProviderOrFamily provider) invalidate) {
   invalidate(tagsProvider);
   invalidate(recurrencesProvider);
   invalidate(ruleGroupsProvider);
+  invalidate(membersProvider);
+  invalidate(exchangeRatesProvider);
+  invalidate(webhooksProvider);
+  invalidate(invitationsProvider);
   invalidate(transactionsProvider);
   invalidate(frequentProvider);
   invalidate(reportProvider);
@@ -233,6 +244,24 @@ final membersProvider = FutureProvider.autoDispose<List<Member>>((ref) async {
   final ledger = ref.watch(currentLedgerProvider);
   final response = await ref.watch(apiProvider).get(ledgerPath(ledger, 'members'));
   return _data(response, Member.fromJson);
+});
+
+final tokensProvider = FutureProvider.autoDispose<List<ApiToken>>((ref) async {
+  final response = await ref.watch(apiProvider).get('tokens');
+  return _data(response, ApiToken.fromJson);
+});
+
+final exchangeRatesProvider = FutureProvider.autoDispose<List<ExchangeRate>>((ref) async {
+  final ledger = ref.watch(currentLedgerProvider);
+  final response = await ref.watch(apiProvider).get(ledgerPath(ledger, 'exchange-rates'));
+  return _data(response, ExchangeRate.fromJson);
+});
+
+final webhooksProvider = FutureProvider.autoDispose<List<Webhook>>((ref) async {
+  final ledger = ref.watch(currentLedgerProvider);
+  if (ledger.role != 'owner') return const [];
+  final response = await ref.watch(apiProvider).get(ledgerPath(ledger, 'webhooks'));
+  return _data(response, Webhook.fromJson);
 });
 
 final userProvider = FutureProvider<User>((ref) async {

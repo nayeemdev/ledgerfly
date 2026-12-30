@@ -49,6 +49,7 @@ class Ledger {
     required this.role,
     this.defaultAccountId,
     this.defaultIncomeAccountId,
+    this.fiscalYearStart = '01-01',
   });
 
   factory Ledger.fromJson(Json json) => Ledger(
@@ -58,6 +59,7 @@ class Ledger {
     role: json['role'] as String? ?? 'viewer',
     defaultAccountId: json['default_account_id'] as String?,
     defaultIncomeAccountId: json['default_income_account_id'] as String?,
+    fiscalYearStart: json['fiscal_year_start'] as String? ?? '01-01',
   );
 
   final String id;
@@ -66,6 +68,7 @@ class Ledger {
   final String role;
   final String? defaultAccountId;
   final String? defaultIncomeAccountId;
+  final String fiscalYearStart;
 
   /// The account new money is paid from, or received into for income, unless the member picks another.
   String? defaultAccountFor(String type) => type == 'deposit' ? defaultIncomeAccountId ?? defaultAccountId : defaultAccountId;
@@ -748,12 +751,15 @@ typedef InvestmentTarget = ({String kind, double percent});
 InvestmentTarget parseTarget(Json json) => (kind: json['kind'] as String, percent: _number(json['percent']));
 
 class Member {
-  const Member({required this.id, required this.name});
+  const Member({required this.id, required this.name, this.email = '', this.role = 'viewer'});
 
-  factory Member.fromJson(Json json) => Member(id: json['id'] as String, name: json['name'] as String);
+  factory Member.fromJson(Json json) =>
+      Member(id: json['id'] as String, name: json['name'] as String, email: json['email'] as String? ?? '', role: json['role'] as String? ?? 'viewer');
 
   final String id;
   final String name;
+  final String email;
+  final String role;
 }
 
 typedef IncomeRow = ({String id, String name, String kind, String currency, String income, String realized});
@@ -1054,4 +1060,76 @@ class RuleGroup {
   final String title;
   final bool active;
   final List<Rule> rules;
+}
+
+class Invitation {
+  const Invitation({required this.id, required this.email, required this.role, this.expiresAt});
+
+  factory Invitation.fromJson(Json json) => Invitation(
+    id: json['id'] as String,
+    email: json['email'] as String,
+    role: json['role'] as String,
+    expiresAt: _date(json['expires_at']),
+  );
+
+  final String id;
+  final String email;
+  final String role;
+  final DateTime? expiresAt;
+}
+
+class ApiToken {
+  const ApiToken({required this.id, required this.name, required this.abilities, this.lastUsedAt});
+
+  factory ApiToken.fromJson(Json json) => ApiToken(
+    id: json['id'].toString(),
+    name: json['name'] as String,
+    abilities: (json['abilities'] as List? ?? const []).cast<String>(),
+    lastUsedAt: _date(json['last_used_at']),
+  );
+
+  final String id;
+  final String name;
+  final List<String> abilities;
+  final DateTime? lastUsedAt;
+
+  bool get fullAccess => abilities.contains('*');
+}
+
+class ExchangeRate {
+  const ExchangeRate({required this.id, required this.from, required this.to, required this.date, required this.rate, required this.manual});
+
+  factory ExchangeRate.fromJson(Json json) => ExchangeRate(
+    id: json['id'] as String,
+    from: json['from'] as String,
+    to: json['to'] as String,
+    date: DateTime.parse(json['date'] as String),
+    rate: json['rate'].toString(),
+    manual: json['manual'] as bool? ?? false,
+  );
+
+  final String id;
+  final String from;
+  final String to;
+  final DateTime date;
+  final String rate;
+  final bool manual;
+}
+
+class Webhook {
+  const Webhook({required this.id, required this.title, required this.url, required this.events, required this.active});
+
+  factory Webhook.fromJson(Json json) => Webhook(
+    id: json['id'] as String,
+    title: json['title'] as String,
+    url: json['url'] as String,
+    events: (json['events'] as List? ?? const []).cast<String>(),
+    active: json['active'] as bool? ?? true,
+  );
+
+  final String id;
+  final String title;
+  final String url;
+  final List<String> events;
+  final bool active;
 }
