@@ -65,6 +65,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('abilities:*')->group(function () {
         Route::get('user', [UserController::class, 'show']);
         Route::patch('user/preferences', [UserController::class, 'updatePreferences']);
+        Route::patch('user/profile', [UserController::class, 'updateProfile']);
+        Route::put('user/password', [UserController::class, 'updatePassword']);
 
         Route::get('tokens', [PersonalAccessTokenController::class, 'index']);
         Route::post('tokens', [PersonalAccessTokenController::class, 'store']);

@@ -88,7 +88,7 @@ class TransactionController extends Controller
 
     public function store(TransactionGroupRequest $request, Ledger $ledger, #[CurrentUser] User $user): TransactionGroupResource
     {
-        /** @var array{title?: ?string, transactions: list<array<string, mixed>>} $data */
+        /** @var array{title?: ?string, transactions: list<array<string, mixed>>, fee?: array{amount: string, included?: bool, payee?: ?string, category_name?: ?string}} $data */
         $data = $request->validated();
         $fee = $data['fee'] ?? null;
         unset($data['fee']);
