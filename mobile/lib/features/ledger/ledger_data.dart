@@ -190,6 +190,8 @@ void refreshLedgerData(void Function(ProviderOrFamily provider) invalidate) {
   invalidate(investmentIncomeProvider);
   invalidate(categoriesProvider);
   invalidate(transactionGroupProvider);
+  invalidate(transactionLinksProvider);
+  invalidate(linkTypesProvider);
 }
 
 enum ReportRange { week, month, year }
@@ -262,6 +264,24 @@ final webhooksProvider = FutureProvider.autoDispose<List<Webhook>>((ref) async {
   if (ledger.role != 'owner') return const [];
   final response = await ref.watch(apiProvider).get(ledgerPath(ledger, 'webhooks'));
   return _data(response, Webhook.fromJson);
+});
+
+final linkTypesProvider = FutureProvider.autoDispose<List<LinkType>>((ref) async {
+  final ledger = ref.watch(currentLedgerProvider);
+  final response = await ref.watch(apiProvider).get(ledgerPath(ledger, 'link-types'));
+  return _data(response, LinkType.fromJson);
+});
+
+final transactionLinksProvider = FutureProvider.autoDispose.family<List<TransactionLink>, String>((ref, groupId) async {
+  final ledger = ref.watch(currentLedgerProvider);
+  final response = await ref.watch(apiProvider).get(ledgerPath(ledger, 'transactions/$groupId/links'));
+  return _data(response, TransactionLink.fromJson);
+});
+
+final savedSearchesProvider = FutureProvider.autoDispose<List<SavedSearch>>((ref) async {
+  final ledger = ref.watch(currentLedgerProvider);
+  final response = await ref.watch(apiProvider).get(ledgerPath(ledger, 'saved-searches'));
+  return _data(response, SavedSearch.fromJson);
 });
 
 final userProvider = FutureProvider<User>((ref) async {

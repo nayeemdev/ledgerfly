@@ -132,4 +132,25 @@ void main() {
     expect(rule.actions.single.value, 'Transport');
     expect(rule.triggers.single.toJson(), {'type': 'description_contains', 'value': 'Uber', 'negated': true});
   });
+
+  test('a transaction link keeps the other transaction and how it relates', () {
+    final link = TransactionLink.fromJson({
+      'id': 'l1',
+      'link_type_id': 't1',
+      'label': 'refunds',
+      'group': {'id': 'g2', 'title': null, 'date': '2026-12-02'},
+    });
+
+    expect(link.label, 'refunds');
+    expect(link.groupId, 'g2');
+    expect(link.title, 'Transaction');
+    expect(link.date, DateTime(2026, 12, 2));
+  });
+
+  test('a saved search keeps its name and query', () {
+    final search = SavedSearch.fromJson({'id': 's1', 'name': 'Coffee', 'query': 'category:Food coffee'});
+
+    expect(search.name, 'Coffee');
+    expect(search.query, 'category:Food coffee');
+  });
 }

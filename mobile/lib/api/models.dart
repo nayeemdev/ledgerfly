@@ -1133,3 +1133,44 @@ class Webhook {
   final List<String> events;
   final bool active;
 }
+
+class LinkType {
+  const LinkType({required this.id, required this.name, required this.outward});
+
+  factory LinkType.fromJson(Json json) => LinkType(id: json['id'] as String, name: json['name'] as String, outward: json['outward'] as String);
+
+  final String id;
+  final String name;
+  final String outward;
+}
+
+class TransactionLink {
+  const TransactionLink({required this.id, required this.label, required this.groupId, required this.title, this.date});
+
+  factory TransactionLink.fromJson(Json json) {
+    final group = json['group'] as Json;
+    return TransactionLink(
+      id: json['id'] as String,
+      label: json['label'] as String,
+      groupId: group['id'] as String,
+      title: group['title'] as String? ?? 'Transaction',
+      date: _date(group['date']),
+    );
+  }
+
+  final String id;
+  final String label;
+  final String groupId;
+  final String title;
+  final DateTime? date;
+}
+
+class SavedSearch {
+  const SavedSearch({required this.id, required this.name, required this.query});
+
+  factory SavedSearch.fromJson(Json json) => SavedSearch(id: json['id'] as String, name: json['name'] as String, query: json['query'] as String);
+
+  final String id;
+  final String name;
+  final String query;
+}

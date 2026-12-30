@@ -12,6 +12,7 @@ import '../auth/session.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_data.dart';
 import '../receipts/receipts.dart';
+import 'transaction_links.dart';
 import 'transaction_tile.dart';
 
 const _typeNames = {'withdrawal': 'Expense', 'deposit': 'Income', 'transfer': 'Transfer'};
@@ -26,17 +27,31 @@ class TransactionScreen extends ConsumerWidget {
       context,
       icon: LucideIcons.trash2,
       title: 'Delete transaction',
-      message: 'Are you sure you want to delete this transaction? It moves to the trash, and you can restore it from the web app.',
+      message: 'Are you sure you want to delete this transaction? You can undo it right afterwards.',
       confirm: 'Delete',
     );
     if (!confirmed || !context.mounted) return;
+    final ledger = ref.read(currentLedgerProvider);
+    final container = ProviderScope.containerOf(context);
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(apiProvider).delete(ledgerPath(ref.read(currentLedgerProvider), 'transactions/$groupId'));
+      await ref.read(apiProvider).delete(ledgerPath(ledger, 'transactions/$groupId'));
       refreshLedgerData(ref.invalidate);
-      if (context.mounted) {
-        showToast(context, 'Transaction deleted');
-        closeScreen(context);
-      }
+      if (context.mounted) closeScreen(context);
+      showActionToast(
+        messenger,
+        'Transaction deleted',
+        action: 'Undo',
+        onAction: () async {
+          try {
+            await container.read(apiProvider).post(ledgerPath(ledger, 'transactions/$groupId/restore'));
+            refreshLedgerData(container.invalidate);
+            messenger.showSnackBar(const SnackBar(content: Text('Transaction restored')));
+          } catch (_) {
+            messenger.showSnackBar(const SnackBar(content: Text('Could not restore it. Try again from the web app.')));
+          }
+        },
+      );
     } catch (error) {
       if (context.mounted) showError(context, error);
     }
@@ -73,6 +88,7 @@ class TransactionScreen extends ConsumerWidget {
                     ),
                   for (final split in group.splits) ...[_SplitDetail(split), const SizedBox(height: 14)],
                   ReceiptsSection(groupId: group.id),
+                  LinksSection(groupId: group.id, canEdit: canEdit),
                 ],
               ),
             ),

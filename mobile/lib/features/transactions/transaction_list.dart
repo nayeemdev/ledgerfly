@@ -8,10 +8,11 @@ import 'transaction_tile.dart';
 
 /// A scrolling list of transactions grouped by day, with `header` widgets above it.
 class TransactionList extends ConsumerWidget {
-  const TransactionList({super.key, required this.filter, this.header = const []});
+  const TransactionList({super.key, required this.filter, this.header = const [], this.selectable = false});
 
   final TransactionFilter filter;
   final List<Widget> header;
+  final bool selectable;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,7 +36,7 @@ class TransactionList extends ConsumerWidget {
                 const EmptyState(icon: LucideIcons.receipt, title: 'No transactions', message: 'Nothing matches yet. Tap + to add one.'),
               ],
               AsyncValue(hasValue: true, :final value?) => [
-                ...groupedByDay(context, value.items),
+                ...groupedByDay(context, value.items, selectable: selectable),
                 if (value.loadingMore)
                   const Padding(
                     padding: EdgeInsets.all(16),

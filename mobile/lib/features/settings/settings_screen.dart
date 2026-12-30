@@ -169,6 +169,13 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => context.push('/exchange-rates'),
               ),
               ListRow(
+                leading: const CategoryIcon(glyph: LucideIcons.fileUp, color: 'sky', size: 40),
+                title: 'Import transactions',
+                subtitle: 'CSV or bank statement',
+                trailing: chevron,
+                onTap: () => context.push('/import'),
+              ),
+              ListRow(
                 leading: const CategoryIcon(glyph: LucideIcons.webhook, color: 'indigo', size: 40),
                 title: 'Webhooks',
                 trailing: chevron,
