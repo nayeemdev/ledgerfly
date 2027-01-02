@@ -75,7 +75,7 @@ class OutboxNotifier extends AsyncNotifier<OutboxState> {
         try {
           final response = await api.post('ledgers/${item.ledgerId}/transactions', item.body);
           if (item.receipt != null) {
-            final groupId = (response['data'] as Json)['id'] as int;
+            final groupId = (response['data'] as Json)['id'] as String;
             await api.upload(
               'ledgers/${item.ledgerId}/attachments',
               filePath: item.receipt!,
