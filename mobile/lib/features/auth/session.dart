@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../api/api_client.dart';
+import '../messages/message_settings.dart';
+import '../messages/review_queue.dart';
 import '../widgets/widget_sync.dart';
 
 const _serverKey = 'server_url';
@@ -68,6 +70,8 @@ class SessionNotifier extends AsyncNotifier<Session?> {
         // The token is dropped locally either way; the server may already have revoked it.
       }
     }
+    await ref.read(smsSendersProvider.notifier).set(const []);
+    await ref.read(reviewProvider.notifier).clear();
     await expire();
   }
 

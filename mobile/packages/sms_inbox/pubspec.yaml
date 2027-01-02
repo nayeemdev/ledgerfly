@@ -1,0 +1,19 @@
+name: sms_inbox
+description: Reads text messages from chosen senders on Android.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.13.2
+  flutter: ">=3.3.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.nayeemdev.sms_inbox
+        pluginClass: SmsInboxPlugin

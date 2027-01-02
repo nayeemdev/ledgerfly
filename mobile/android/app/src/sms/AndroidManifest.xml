@@ -1,0 +1,5 @@
+<!-- Added to builds made with -P sms=true. Google Play only accepts this permission after a separate review. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.hardware.telephony" android:required="false"/>
+    <uses-permission android:name="android.permission.READ_SMS"/>
+</manifest>

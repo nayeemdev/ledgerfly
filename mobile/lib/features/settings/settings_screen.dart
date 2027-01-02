@@ -176,6 +176,13 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => context.push('/import'),
               ),
               ListRow(
+                leading: const CategoryIcon(glyph: LucideIcons.messageSquareText, color: 'teal', size: 40),
+                title: 'Bank messages',
+                subtitle: 'Add transactions from messages',
+                trailing: chevron,
+                onTap: () => context.push('/messages'),
+              ),
+              ListRow(
                 leading: const CategoryIcon(glyph: LucideIcons.webhook, color: 'indigo', size: 40),
                 title: 'Webhooks',
                 trailing: chevron,

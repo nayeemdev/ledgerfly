@@ -9,6 +9,7 @@ import '../../api/api_client.dart';
 import '../../api/models.dart';
 import '../auth/session.dart';
 import '../ledger/ledger_data.dart';
+import '../messages/review_queue.dart';
 
 /// A transaction saved while offline, waiting to be sent.
 class Pending {
@@ -99,7 +100,8 @@ class OutboxNotifier extends AsyncNotifier<OutboxState> {
   }
 }
 
-/// Sends anything queued when the signed in app starts and whenever it comes back to the foreground.
+/// Sends anything queued and collects new bank messages when the signed in app starts and whenever it comes back to the
+/// foreground.
 class OutboxSync extends ConsumerStatefulWidget {
   const OutboxSync({super.key, required this.child});
 
@@ -112,13 +114,16 @@ class OutboxSync extends ConsumerStatefulWidget {
 class _OutboxSyncState extends ConsumerState<OutboxSync> {
   late final AppLifecycleListener _listener;
 
-  void _flush() => ref.read(outboxProvider.notifier).flush();
+  void _sync() {
+    ref.read(outboxProvider.notifier).flush();
+    ref.read(reviewProvider.notifier).collect();
+  }
 
   @override
   void initState() {
     super.initState();
-    _listener = AppLifecycleListener(onResume: _flush);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _flush());
+    _listener = AppLifecycleListener(onResume: _sync);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
   }
 
   @override

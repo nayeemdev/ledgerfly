@@ -15,7 +15,20 @@ Flutter app for iOS and Android. It talks to the same `/api/v1` as the web app a
 ## Receipts and offline entry
 
 - Attach a receipt photo from the camera or photo library, either while adding a transaction (the Receipt chip) or later from the transaction's page.
+- When the photo is added to a new transaction, the app reads the shop, total and date from it and fills in whatever is still empty. The photo is read on the phone, in Latin script only. On Android this uses Google's ML Kit, which may send usage statistics to Google but not the photo.
 - If the server cannot be reached when you save a new transaction, it is kept on the device, with its receipt, and sent automatically when the app next opens or comes back to the foreground. The dashboard shows how many are waiting and has a Sync now button.
+
+## Bank messages
+
+Settings, Bank messages turns bank and wallet messages into transactions. Passcodes, offers, reminders and failed payments are skipped. Nothing is saved until you confirm it, and the message itself never leaves the phone.
+
+- **Any phone:** paste a message. On Android you can also share or select text in another app and choose LedgerFly.
+- **Android, automatic:** allow SMS access and pick the senders to read. New messages are collected when the app opens, and a background check about every 15 minutes notifies you when something is waiting. This needs a build made with `-P sms=true`, see below.
+- **iPhone, automatic:** iOS does not let apps read messages. In Shortcuts, create a Message automation for the bank and add the LedgerFly action "Add bank message" with the message as its input. For Apple Pay, use a Transaction automation and write the message as `Paid [Amount] at [Merchant]`. The transactions are waiting the next time you open the app.
+
+Found transactions wait under To review. Save works in one tap once the app knows the account, which it takes from the account number in LedgerFly or from what you picked last time for the same card or sender. A note appears when the same amount is already in the ledger within a day.
+
+If a message from your bank is not recognised, add it with changed details to `test/message_parser_test.dart` and adjust `lib/features/messages/message_parser.dart`.
 
 ## Widgets and Siri
 
@@ -70,12 +83,24 @@ flutter build appbundle --release
 
 Without `key.properties`, release builds are signed with the debug key so `flutter run --release` still works locally. Release builds only connect to `https` servers.
 
+### SMS access
+
+The default build does not ask for SMS access, because Google Play only accepts that permission after a separate review. To include it in a build you install yourself:
+
+```bash
+flutter build apk --release -P sms=true
+```
+
+`flutter run` takes the same option. Android blocks SMS access for apps installed from a file until you open the app's system settings and choose Allow restricted settings from the menu.
+
 ## Layout
 
 ```
 lib/
   api/        HTTP client and API models
   app/        theme and router
-  features/   one folder per area (auth, home, analytics, goals, transactions, categories, accounts, planning, notifications, settings)
+  features/   one folder per area (auth, home, analytics, goals, transactions, categories, accounts, planning, messages, notifications, settings)
   shared/     formatting helpers and common widgets
+packages/
+  sms_inbox/  reads text messages on Android
 ```

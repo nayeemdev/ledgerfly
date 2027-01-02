@@ -25,6 +25,9 @@ import '../features/investments/what_if_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/ledger/ledger.dart';
 import '../features/ledger/ledger_data.dart';
+import '../features/messages/message_settings_screen.dart';
+import '../features/messages/review_queue.dart';
+import '../features/messages/review_screen.dart';
 import '../features/notifications/background_alerts.dart';
 import '../features/notifications/notifications_screen.dart';
 import '../features/planning/planning_screen.dart';
@@ -66,18 +69,28 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/new',
         pageBuilder: (_, state) => _sheet(
           state,
-          QuickAddScreen(
-            type: const ['withdrawal', 'deposit', 'transfer'].contains(state.uri.queryParameters['type'])
-                ? state.uri.queryParameters['type']!
-                : 'withdrawal',
-            amount: state.uri.queryParameters['amount'],
-            title: state.uri.queryParameters['title'],
+          _LedgerGate(
+            (_) => QuickAddScreen(
+              type: const ['withdrawal', 'deposit', 'transfer'].contains(state.uri.queryParameters['type'])
+                  ? state.uri.queryParameters['type']!
+                  : 'withdrawal',
+              amount: state.uri.queryParameters['amount'],
+              title: state.uri.queryParameters['title'],
+              draft: state.extra as MessageDraft?,
+            ),
           ),
         ),
         routes: [
           GoRoute(parentNavigatorKey: _rootKey, path: 'split', pageBuilder: (_, state) => _sheet(state, const TransactionFormScreen())),
         ],
       ),
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/capture',
+        pageBuilder: (_, state) => _sheet(state, _LedgerGate((_) => CaptureScreen(text: state.uri.queryParameters['text']))),
+      ),
+      pushed('/review', (_) => _LedgerGate((_) => const ReviewScreen())),
+      pushed('/messages', (_) => const MessageSettingsScreen()),
       pushed('/transactions', (_) => const TransactionsScreen()),
       pushed('/transactions/:id', (state) => TransactionScreen(groupId: state.pathParameters['id']!)),
       GoRoute(
@@ -146,10 +159,11 @@ class _EditTransaction extends ConsumerWidget {
   }
 }
 
-class _Shell extends ConsumerWidget {
-  const _Shell(this.shell);
+/// Waits for the selected ledger, which links from a widget, shortcut or another app can arrive before.
+class _LedgerGate extends ConsumerWidget {
+  const _LedgerGate(this.builder);
 
-  final StatefulNavigationShell shell;
+  final Widget Function(Ledger ledger) builder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -166,17 +180,7 @@ class _Shell extends ConsumerWidget {
           ),
         ),
       ),
-      AsyncValue(hasValue: true, :final value?) => Consumer(
-        builder: (context, ref, child) {
-          ref.watch(widgetSyncProvider);
-          return OutboxSync(child: AlertTaps(child: child!));
-        },
-        child: Scaffold(
-          extendBody: true,
-          body: shell,
-          bottomNavigationBar: _BottomBar(shell: shell, canAdd: value.canEdit),
-        ),
-      ),
+      AsyncValue(hasValue: true, :final value?) => builder(value),
       AsyncValue(:final error?) => Scaffold(
         body: Center(
           child: AsyncView(
@@ -189,6 +193,27 @@ class _Shell extends ConsumerWidget {
       _ => const Scaffold(body: Center(child: LogoMark(size: 56))),
     };
   }
+}
+
+class _Shell extends StatelessWidget {
+  const _Shell(this.shell);
+
+  final StatefulNavigationShell shell;
+
+  @override
+  Widget build(BuildContext context) => _LedgerGate(
+    (ledger) => Consumer(
+      builder: (context, ref, child) {
+        ref.watch(widgetSyncProvider);
+        return OutboxSync(child: AlertTaps(child: child!));
+      },
+      child: Scaffold(
+        extendBody: true,
+        body: shell,
+        bottomNavigationBar: _BottomBar(shell: shell, canAdd: ledger.canEdit),
+      ),
+    ),
+  );
 }
 
 /// A small floating pill, like recent iOS apps, with the add button as a solid circle in the middle.

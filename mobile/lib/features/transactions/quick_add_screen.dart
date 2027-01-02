@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -17,6 +18,8 @@ import '../../api/api_client.dart';
 import '../categories/categories.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_data.dart';
+import '../messages/review_queue.dart';
+import '../receipts/receipt_reader.dart';
 import '../receipts/receipts.dart';
 import 'outbox.dart';
 
@@ -27,7 +30,7 @@ const _types = {'withdrawal': 'Expense', 'deposit': 'Income', 'transfer': 'Trans
 
 /// Adds or edits a single transaction with an on-screen keypad, so nothing needs the system keyboard but the title.
 class QuickAddScreen extends ConsumerStatefulWidget {
-  const QuickAddScreen({super.key, this.type = 'withdrawal', this.group, this.amount, this.title});
+  const QuickAddScreen({super.key, this.type = 'withdrawal', this.group, this.amount, this.title, this.draft});
 
   final String type;
   final TransactionGroup? group;
@@ -36,13 +39,16 @@ class QuickAddScreen extends ConsumerStatefulWidget {
   final String? amount;
   final String? title;
 
+  /// Prefills from a bank message, which leaves the review list once the transaction is saved.
+  final MessageDraft? draft;
+
   @override
   ConsumerState<QuickAddScreen> createState() => _QuickAddScreenState();
 }
 
 class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
   final _title = TextEditingController();
-  late String _type = widget.type;
+  late String _type = widget.draft?.message.parsed.type ?? widget.type;
   String _amount = '';
   NamedRef? _category;
   String? _fromId;
@@ -73,6 +79,7 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       }
       if ((double.tryParse(widget.amount ?? '') ?? 0) > 0) _amount = widget.amount!;
       _title.text = widget.title ?? '';
+      if (widget.draft != null) _applyDraft(widget.draft!);
       return;
     }
     _type = existing.type;
@@ -104,6 +111,33 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
     _pickedAccount = true;
     _type == 'deposit' ? _toId = id : _fromId = id;
   });
+
+  void _applyDraft(MessageDraft draft) {
+    final MessageDraft(:message, :account) = draft;
+    final parsed = message.parsed;
+    final ledger = ref.read(currentLedgerProvider);
+    if (isForeign(parsed, account, ledger)) {
+      _notes = '${parsed.currency} ${parsed.amount}';
+    } else {
+      _amount = parsed.amount;
+      _fee = parsed.fee ?? '';
+    }
+    _title.text = _type == 'transfer' ? (parsed.incoming ? 'Cash added' : 'Cash withdrawal') : message.title;
+    _payee = parsed.payee ?? '';
+    _date = Dates.dateOnly(message.receivedAt);
+    final own = account?.id ?? ledger.defaultAccountFor(_type);
+    _fromId = parsed.incoming ? null : own;
+    _toId = parsed.incoming ? own : null;
+    _pickedAccount = account != null;
+  }
+
+  Future<void> _finishDraft(String ledgerId) async {
+    final message = widget.draft?.message;
+    if (message == null) return;
+    final own = message.parsed.incoming ? _toId : _fromId;
+    if (own != null) await ref.read(messageAccountsProvider.notifier).remember(message, ledgerId, own);
+    await ref.read(reviewProvider.notifier).remove(message);
+  }
 
   void _applyPick(Transaction pick) {
     setState(() {
@@ -160,6 +194,7 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
           ? await api.put(ledgerPath(ledger, 'transactions/${widget.group!.id}'), body)
           : await api.post(ledgerPath(ledger, 'transactions'), body);
       if (_receipt != null) await uploadReceipt(ref, (response['data'] as Json)['id'] as String, _receipt!);
+      await _finishDraft(ledger.id);
       HapticFeedback.mediumImpact();
       refreshLedgerData(ref.invalidate);
       if (mounted) {
@@ -170,6 +205,7 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       // No connection: keep a new entry on the device and send it once the server is reachable.
       if (error.status == null && widget.group == null) {
         await ref.read(outboxProvider.notifier).add(ledger.id, body, receiptPath: _receipt);
+        await _finishDraft(ledger.id);
         HapticFeedback.mediumImpact();
         if (mounted) {
           showToast(context, 'Saved offline. It will sync when you are back online.');
@@ -180,6 +216,30 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
       }
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// Fills what is still empty, so a photo never replaces something already entered.
+  Future<void> _fillFromReceipt(String path) async {
+    ReceiptDetails? details;
+    try {
+      details = await readReceipt(path, monthFirst: Platform.localeName.startsWith('en_US'));
+    } on PlatformException {
+      // The photo is still attached; only the details have to be typed in.
+    }
+    if (!mounted || _receipt != path) return;
+    final total = _amount.isEmpty ? details?.total : null;
+    final shop = _title.text.trim().isEmpty ? details?.shop : null;
+    final date = _date == Dates.today() ? details?.date : null;
+    setState(() {
+      if (total != null) _amount = total;
+      if (shop != null) _title.text = shop;
+      if (date != null) _date = date;
+    });
+    if (total != null) {
+      showToast(context, 'Filled in from the receipt. Check the amount.');
+    } else if (details?.total == null) {
+      showToast(context, 'Receipt added. Could not read the total.');
     }
   }
 
@@ -195,7 +255,9 @@ class _QuickAddScreenState extends ConsumerState<QuickAddScreen> {
     ),
     onTap: () async {
       final photo = await pickReceipt(context);
-      if (photo != null) setState(() => _receipt = photo.path);
+      if (photo == null || !mounted) return;
+      setState(() => _receipt = photo.path);
+      if (widget.group == null) await _fillFromReceipt(photo.path);
     },
     onClear: _receipt == null ? null : () => setState(() => _receipt = null),
   );

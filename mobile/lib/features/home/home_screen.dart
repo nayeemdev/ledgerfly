@@ -11,6 +11,7 @@ import '../../shared/widgets.dart';
 import '../accounts/accounts_screen.dart';
 import '../ledger/ledger.dart';
 import '../ledger/ledger_data.dart';
+import '../messages/review_queue.dart';
 import '../notifications/notifications_screen.dart';
 import '../transactions/outbox.dart';
 import '../transactions/transaction_tile.dart';
@@ -66,6 +67,7 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
               const _OutboxBanner(),
+              const _ReviewBanner(),
               AsyncView(
                 value: summary,
                 onRetry: () => ref.invalidate(summaryProvider),
@@ -450,12 +452,51 @@ class _OutboxBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final palette = Palette.of(context);
     final outbox = ref.watch(outboxProvider).value;
     if (outbox == null || (outbox.pending.isEmpty && outbox.lastError == null)) return const SizedBox.shrink();
     final failed = outbox.pending.isEmpty;
     final count = outbox.pending.length;
 
+    return _Banner(
+      icon: failed ? LucideIcons.circleAlert : LucideIcons.cloudOff,
+      text: failed
+          ? 'An offline entry could not be saved: ${outbox.lastError}'
+          : '$count ${count == 1 ? 'transaction' : 'transactions'} saved offline, waiting to sync',
+      action: failed ? 'Dismiss' : 'Sync now',
+      onAction: failed ? ref.read(outboxProvider.notifier).dismissError : ref.read(outboxProvider.notifier).flush,
+      failed: failed,
+    );
+  }
+}
+
+class _ReviewBanner extends ConsumerWidget {
+  const _ReviewBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(reviewProvider).value?.length ?? 0;
+    if (count == 0) return const SizedBox.shrink();
+    return _Banner(
+      icon: LucideIcons.messageSquareText,
+      text: '$count ${count == 1 ? 'transaction' : 'transactions'} found in your bank messages',
+      action: 'Review',
+      onAction: () => context.push('/review'),
+    );
+  }
+}
+
+class _Banner extends StatelessWidget {
+  const _Banner({required this.icon, required this.text, required this.action, required this.onAction, this.failed = false});
+
+  final IconData icon;
+  final String text;
+  final String action;
+  final VoidCallback onAction;
+  final bool failed;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
       child: Container(
@@ -463,20 +504,12 @@ class _OutboxBanner extends ConsumerWidget {
         decoration: BoxDecoration(color: failed ? palette.negativeTint : palette.primaryTint, borderRadius: BorderRadius.circular(14)),
         child: Row(
           children: [
-            Icon(failed ? LucideIcons.circleAlert : LucideIcons.cloudOff, size: 18, color: failed ? palette.negative : palette.primary),
+            Icon(icon, size: 18, color: failed ? palette.negative : palette.primary),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                failed
-                    ? 'An offline entry could not be saved: ${outbox.lastError}'
-                    : '$count ${count == 1 ? 'transaction' : 'transactions'} saved offline, waiting to sync',
-                style: TextStyle(fontSize: 13, color: failed ? palette.negative : palette.foreground),
-              ),
+              child: Text(text, style: TextStyle(fontSize: 13, color: failed ? palette.negative : palette.foreground)),
             ),
-            TextButton(
-              onPressed: failed ? ref.read(outboxProvider.notifier).dismissError : ref.read(outboxProvider.notifier).flush,
-              child: Text(failed ? 'Dismiss' : 'Sync now'),
-            ),
+            TextButton(onPressed: onAction, child: Text(action)),
           ],
         ),
       ),

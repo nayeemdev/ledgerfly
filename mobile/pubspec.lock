@@ -746,6 +746,13 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  sms_inbox:
+    dependency: "direct main"
+    description:
+      path: "packages/sms_inbox"
+      relative: true
+    source: path
+    version: "1.0.0"
   source_span:
     dependency: transitive
     description:

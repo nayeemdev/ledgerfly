@@ -56,6 +56,13 @@ android {
     }
 }
 
+// Reading SMS is opt-in with `-P sms=true`, so the default build can go to Google Play without the extra review.
+if (providers.gradleProperty("sms").orNull == "true") {
+    androidComponents {
+        onVariants { it.sources.manifests.addStaticManifestFile("src/sms/AndroidManifest.xml") }
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
@@ -68,4 +75,5 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }

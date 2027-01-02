@@ -8,6 +8,7 @@ import 'package:workmanager/workmanager.dart';
 import '../../api/api_client.dart';
 import '../../api/models.dart';
 import '../auth/session.dart';
+import '../messages/message_settings.dart';
 
 /// Also listed under BGTaskSchedulerPermittedIdentifiers in the iOS Info.plist.
 const alertsTask = 'com.nayeemdev.ledgerfly.alerts';
@@ -15,12 +16,14 @@ const _enabledKey = 'background_alerts';
 const _seenKey = 'background_alerts_seen';
 
 final _notifications = FlutterLocalNotificationsPlugin();
-VoidCallback? _onTap;
+void Function(String? path)? _onTap;
 Future<bool?>? _initialized;
 
 /// Initializes the plugin once per isolate; initializing again would drop the tap handler.
-Future<bool?> _initialize() =>
-    _initialized ??= _notifications.initialize(settings: _settings, onDidReceiveNotificationResponse: (_) => _onTap?.call());
+Future<bool?> _initialize() => _initialized ??= _notifications.initialize(
+  settings: _settings,
+  onDidReceiveNotificationResponse: (response) => _onTap?.call(response.payload),
+);
 
 const _settings = InitializationSettings(
   android: AndroidInitializationSettings('ic_notification'),
@@ -31,7 +34,7 @@ const _details = NotificationDetails(
   android: AndroidNotificationDetails(
     'alerts',
     'Alerts',
-    channelDescription: 'Budget, bill and balance alerts',
+    channelDescription: 'Budget, bill and balance alerts, and bank messages to review',
     importance: Importance.high,
     priority: Priority.high,
   ),
@@ -42,12 +45,18 @@ const _details = NotificationDetails(
 void alertsDispatcher() {
   Workmanager().executeTask((task, input) async {
     try {
-      await checkAlerts();
+      task == messagesTask ? await notifyNewSms() : await checkAlerts();
     } on Object {
       // Offline or signed out: the next scheduled run tries again.
     }
     return true;
   });
+}
+
+/// Tapping the alert opens [path] in the app.
+Future<void> showAlert({required int id, required String title, required String body, required String path}) async {
+  await _initialize();
+  await _notifications.show(id: id, title: title, body: body, notificationDetails: _details, payload: path);
 }
 
 /// Shows a notification for every unread inbox item that arrived since the last check.
@@ -70,9 +79,8 @@ Future<void> checkAlerts() async {
       .toList();
   if (fresh.isEmpty) return;
 
-  await _initialize();
   for (final notice in fresh.reversed) {
-    await _notifications.show(id: notice.id.hashCode, title: notice.title, body: notice.body, notificationDetails: _details);
+    await showAlert(id: notice.id.hashCode, title: notice.title, body: notice.body, path: '/notifications');
   }
   await storage.write(key: _seenKey, value: fresh.first.createdAt.toIso8601String());
 }
@@ -87,7 +95,7 @@ class BackgroundAlertsNotifier extends AsyncNotifier<bool> {
   Future<bool> set(bool enabled) async {
     final storage = ref.read(storageProvider);
     if (enabled) {
-      if (!await _requestPermission()) return false;
+      if (!await requestAlertPermission()) return false;
       await storage.write(key: _seenKey, value: DateTime.now().toUtc().toIso8601String());
       await Workmanager().registerPeriodicTask(
         alertsTask,
@@ -105,14 +113,14 @@ class BackgroundAlertsNotifier extends AsyncNotifier<bool> {
   }
 }
 
-Future<bool> _requestPermission() async {
+Future<bool> requestAlertPermission() async {
   await _initialize();
   final ios = _notifications.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
   final android = _notifications.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
   return await ios?.requestPermissions(alert: true, sound: true) ?? await android?.requestNotificationsPermission() ?? false;
 }
 
-/// Opens the inbox when an alert is tapped, both while the app runs and when the tap launched it.
+/// Opens the matching screen when an alert is tapped, both while the app runs and when the tap launched it.
 class AlertTaps extends StatefulWidget {
   const AlertTaps({super.key, required this.child});
 
@@ -125,8 +133,8 @@ class AlertTaps extends StatefulWidget {
 class _AlertTapsState extends State<AlertTaps> {
   static bool _launchHandled = false;
 
-  void _open() {
-    if (mounted) context.push('/notifications');
+  void _open(String? path) {
+    if (mounted) context.push(path ?? '/notifications');
   }
 
   Future<void> _listen() async {
@@ -135,7 +143,7 @@ class _AlertTapsState extends State<AlertTaps> {
     final launch = await _notifications.getNotificationAppLaunchDetails();
     if (!_launchHandled && (launch?.didNotificationLaunchApp ?? false)) {
       _launchHandled = true;
-      _open();
+      _open(launch?.notificationResponse?.payload);
     }
   }
 
